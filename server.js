@@ -61,8 +61,8 @@ http.createServer((req, res) => {
             const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').replace('::ffff:', '');
             if (lic.status === 'unused') lic.status = 'used';
             lic.boundIp = ip; lic.lastSeen = new Date().toISOString();
-            if (d.machineName) lic.machineName = d.machineName;
-            if (d.location) lic.location = d.location;
+            if (d.machineName && !lic.lockedMeta) lic.machineName = d.machineName;
+            if (d.location && !lic.lockedMeta) lic.location = d.location;
             if (d.deviceId) lic.deviceId = d.deviceId;
             lic.todaySales = d.dailySales || 0;
             lic.totalSales = d.totalSales || 0;
@@ -118,6 +118,11 @@ http.createServer((req, res) => {
         const d = JSON.parse(b || '{}'); const { key, action } = d;
         if (db.licenses[key]) {
             if (action === 'revoke') db.licenses[key].status = 'revoked';
+            if (action === 'editMachine') {
+                if (d.machineName) db.licenses[key].machineName = d.machineName;
+                if (d.location) db.licenses[key].location = d.location;
+                db.licenses[key].lockedMeta = true;
+            }
             if (action === 'remoteCmd' && d.cmd) { db.licenses[key].pendingCmd = d.cmd; db.licenses[key].lastCmdOutput = 'Waiting for unit heartbeat (max 5s)...'; }
             if (action === 'transfer' && d.targetEmail) {
                 const em = d.targetEmail.toLowerCase().trim();

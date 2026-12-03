@@ -193,7 +193,7 @@ function render(){
   const mf = (mFilter.value||'').toLowerCase();
   machRows.innerHTML = machines.filter(([k,v])=>k.toLowerCase().includes(mf)||(v.machineName||'').toLowerCase().includes(mf)).map(([k,v])=>{
     const isOn = v.lastSeen && (Date.now() - new Date(v.lastSeen).getTime() < 45000);
-    return `<tr><td><b>${v.machineName}</b><br><small style="color:var(--muted);">${v.location||'-'}</small></td><td>${v.deviceId||'-'}</td><td><span class="pill ${isOn?'p-on':'p-off'}">${isOn?'Online':'Offline'}</span></td><td><span class="pill p-on">LIFETIME</span></td><td>${k}</td><td>${v.boundIp||'-'}</td><td><a href="/tunnel/${k}/admin?t=KIFI_MASTER_2026" target="_blank" class="btn" style="background:#22c55e;color:#000;text-decoration:none;margin-right:4px;">🌐 Full Admin</a><button class="btn btn-gold" onclick="openRemote('${k}','${v.machineName}')">🎮 CLI</button></td></tr>`;
+    return `<tr><td><b>${v.machineName}</b> <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="editMach('${k}','${(v.machineName||'').replace(/'/g,'')}','${(v.location||'').replace(/'/g,'')}')">✏️</button><br><small style="color:var(--muted);">${v.location||'-'}</small></td><td>${v.deviceId||'-'}</td><td><span class="pill ${isOn?'p-on':'p-off'}">${isOn?'Online':'Offline'}</span></td><td><span class="pill p-on">LIFETIME</span></td><td>${k}</td><td>${v.boundIp||'-'}</td><td><a href="/tunnel/${k}/admin?t=KIFI_MASTER_2026" target="_blank" class="btn" style="background:#22c55e;color:#000;text-decoration:none;margin-right:4px;">🌐 Full Admin</a><button class="btn btn-gold" onclick="openRemote('${k}','${v.machineName}')">🎮 CLI</button></td></tr>`;
   }).join('');
 
   centRows.innerHTML = machines.map(([k,v])=>{
@@ -206,6 +206,7 @@ function render(){
 }
 async function genLic(){ await fetch('/api/dev/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({qty:+genQty.value,prefix:genPfx.value})}); refresh(); }
 async function transferLic(key){ const targetEmail = prompt('Enter Buyer Email to transfer ' + key + ':'); if(!targetEmail) return; await fetch('/api/dev/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action:'transfer',targetEmail})}); alert('Transferred to ' + targetEmail + ' (Default buyer pass if new: 123456)'); refresh(); }
+async function editMach(key,oldN,oldL){ const machineName=prompt('Enter Machine Name:',oldN); if(machineName===null) return; const location=prompt('Enter Location:',oldL); if(location===null) return; await fetch('/api/dev/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action:'editMachine',machineName,location})}); refresh(); }
 async function licAct(key,action){ await fetch('/api/dev/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action})}); refresh(); }
 async function saveOta(){
       let finalUrl = otaUrl.value;
