@@ -150,15 +150,15 @@ function load(){
     const lics=Object.values(d.licenses||{});
     let onCnt=0, offCnt=0, salesSum=0;
     const dRows=[], mRows=[];
-    lics.forEach(l=>{
-      const m=d.machines[l.key]||{};
+    lics.filter(l => l.status === 'active' && d.machines[l.key]).forEach(l=>{
+      const m=d.machines[l.key];
       const isOnline=m.lastSeen && (now - m.lastSeen < 15000);
       if(isOnline){ onCnt++; salesSum+=(m.dailySales||0); } else { offCnt++; }
       const stBadge=isOnline?'<span class="badge on">ONLINE</span>':'<span class="badge off">OFFLINE</span>';
       dRows.push('<tr><td><b>'+l.machineName+'</b><br><small style="color:#9ca3af">'+l.key+'</small></td><td>'+stBadge+'</td><td>'+(m.activeUsers||0)+'</td><td style="color:#4ade80;font-weight:700">₱'+(m.dailySales||0).toFixed(2)+'</td><td>₱'+(m.totalSales||0).toFixed(2)+'</td><td>'+(m.pingMs||0)+' ms</td></tr>');
       mRows.push('<tr><td><b>'+l.machineName+'</b></td><td>'+l.key+'</td><td>'+stBadge+'</td><td>'+(m.lastSeen?Math.round((now-m.lastSeen)/1000)+'s ago':'Never')+'</td><td><button class="btn btn-blu" onclick="openTerm(\\''+l.key+'\\')">Terminal</button> <a class="btn" href="/tunnel/'+l.key+'/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
     });
-    document.getElementById('mTot').innerText=lics.length;
+    const boundCnt = onCnt + offCnt; document.getElementById('mTot').innerText=boundCnt;
     document.getElementById('mSub').innerText=onCnt+' Online • '+offCnt+' Offline';
     document.getElementById('lTot').innerText=lics.filter(x=>x.status==='active').length;
     document.getElementById('sTot').innerText='₱'+salesSum.toFixed(2);
@@ -167,7 +167,7 @@ function load(){
     document.getElementById('licRows').innerHTML=lics.map(l=>{
       const actBtn=l.status==='active'
         ?'<button class="btn btn-red" onclick="toggleLic(\\''+l.key+'\\',\\'revoked\\')">Revoke</button>'
-        :'<button class="btn btn-grn" onclick="toggleLic(\\''+l.key+'\\',\\'active\\')">Activate</button>';
+        :'<button class="btn btn-grn" onclick="toggleLic(\\''+l.key+'\\',\\'active\\')">Re-Issue</button>';
       return '<tr><td><b>'+l.key+'</b></td><td>'+l.machineName+'</td><td><span class="badge '+(l.status==='active'?'on':'off')+'">'+l.status.toUpperCase()+'</span></td><td>'+actBtn+'</td></tr>';
     }).join('');
     if(activeLic && d.cmdResults[activeLic]) document.getElementById('cmdOut').innerText=d.cmdResults[activeLic];
@@ -195,6 +195,14 @@ http.createServer(async (req, res) => {
       db.licenses[key] = { key, status: 'active', machineName: b.deviceId || 'New KiFi Unit', created: Date.now() };
     }
     const lic = db.licenses[key];
+    if (lic.status !== 'active') {
+      delete db.machines[key];
+      saveDb();
+      return json({ valid: false, status: 'revoked' });
+    }
+    if (!lic.machineName || lic.machineName === 'Unbound (Revoked)' || lic.machineName === 'Ready to Bind') {
+      lic.machineName = b.deviceId || 'KiFi Unit';
+    }
     db.machines[key] = {
       licenseKey: key,
       deviceId: b.deviceId || 'OPI-H3',
@@ -236,6 +244,12 @@ http.createServer(async (req, res) => {
     const b = await readBody(req);
     if (b.action === 'status' && db.licenses[b.key]) {
       db.licenses[b.key].status = b.status;
+      if (b.status === 'revoked') {
+        delete db.machines[b.key];
+        db.licenses[b.key].machineName = 'Unbound (Revoked)';
+      } else {
+        db.licenses[b.key].machineName = 'Ready to Bind';
+      }
       saveDb();
     } else if (b.action === 'create') {
       const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
