@@ -49,7 +49,7 @@ body{background:#09090b;color:#f4f4f5;font-family:'Segoe UI',system-ui,sans-seri
 .card{background:#12131a;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px;margin-bottom:14px}
 .lbl{font-size:12px;color:#9ca3af}
 .val{font-size:26px;font-weight:900;margin-top:6px}
-.btn{background:#ea580c;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}
+.btn{background:#ea580c;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-block}
 .btn-grn{background:#16a34a}.btn-red{background:#dc2626}.btn-blu{background:#0284c7}
 .badge{padding:4px 10px;border-radius:99px;font-size:11px;font-weight:800;display:inline-block}
 .on{background:rgba(34,197,94,.2);color:#4ade80}.off{background:rgba(239,68,68,.2);color:#f87171}.avail{background:rgba(56,189,248,.2);color:#38bdf8}
@@ -60,10 +60,10 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
 </style></head><body>
 <aside class="side">
   <div class="logo"><span>KiFi</span> Cloud 2.0</div>
-  <button type="button" class="nav act" onclick="sw('dash',this)">📊 Dashboard</button>
-  <button type="button" class="nav" onclick="sw('machines',this)">🖥️ Machines</button>
-  <button type="button" class="nav" onclick="sw('licenses',this)">🔑 Licenses (1:1 Lock)</button>
-  <button type="button" class="nav" onclick="sw('vouchers',this)">🎟️ Fleet Vouchers</button>
+  <button type="button" class="nav act" data-tab="dash">📊 Dashboard</button>
+  <button type="button" class="nav" data-tab="machines">🖥️ Machines</button>
+  <button type="button" class="nav" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
+  <button type="button" class="nav" data-tab="vouchers">🎟️ Fleet Vouchers</button>
 </aside>
 <main class="main">
   <div id="dash" class="sec act">
@@ -88,7 +88,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
     </div>
     <div class="card" id="termBox" style="display:none;">
       <h3 id="termTitle" style="margin-bottom:8px;">Remote Shell</h3>
-      <div style="display:flex;gap:8px;"><input id="cmdInp" style="flex:1;" placeholder="e.g. uptime or systemctl status kifi.service"><button type="button" class="btn" onclick="sendCmd()">Run Command</button></div>
+      <div style="display:flex;gap:8px;"><input id="cmdInp" style="flex:1;" placeholder="e.g. uptime or systemctl status kifi.service"><button type="button" class="btn" id="btnSendCmd">Run Command</button></div>
       <pre id="cmdOut" style="background:#09090b;padding:12px;border-radius:8px;margin-top:10px;font-size:12px;color:#4ade80;min-height:60px;"></pre>
     </div>
   </div>
@@ -98,7 +98,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
     <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;">
       <input id="newLicName" placeholder="Label (e.g. Vendo Unit 3)">
       <input id="newLicKey" placeholder="Custom Key (Optional)">
-      <button type="button" class="btn btn-grn" onclick="addLic()">+ Generate License</button>
+      <button type="button" class="btn btn-grn" id="btnAddLic">+ Generate License</button>
     </div>
     <div class="card">
       <table><thead><tr><th>License Key</th><th>Assigned Unit</th><th>Status</th><th>Actions</th></tr></thead>
@@ -111,50 +111,65 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
     <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;">
       <select id="fvPeso"><option value="1">₱1 (15m)</option><option value="5" selected>₱5 (5h)</option><option value="10">₱10 (12h)</option><option value="50">₱50 (3d)</option></select>
       <input id="fvQty" type="number" value="5" min="1" max="50" style="width:75px;">
-      <button type="button" class="btn" onclick="genFleetV()">Create Fleet Vouchers</button>
+      <button type="button" class="btn" id="btnGenV">Create Fleet Vouchers</button>
     </div>
     <div class="card" id="fvList" style="font-family:monospace;color:#facc15;font-size:13px;"></div>
   </div>
 </main>
 <script>
 let activeLic = '';
-function sw(id, btn){
-  document.querySelectorAll('.sec').forEach(s => s.classList.remove('act'));
-  document.querySelectorAll('.nav').forEach(b => b.classList.remove('act'));
-  document.getElementById(id).classList.add('act');
-  btn.classList.add('act');
-}
-function toggleLic(key, status){
-  fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'status', key:key, status:status})}).then(load);
-}
-function delLic(key){
-  if (!confirm('Delete this license key?')) return;
-  fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'delete', key:key})}).then(load);
-}
-function copyLic(key){
-  navigator.clipboard.writeText(key);
-  alert('Copied License Key: ' + key);
-}
-function addLic(){
+
+document.addEventListener('click', function(e) {
+  const nav = e.target.closest('.nav[data-tab]');
+  if (nav) {
+    document.querySelectorAll('.sec').forEach(s => s.classList.remove('act'));
+    document.querySelectorAll('.nav').forEach(b => b.classList.remove('act'));
+    document.getElementById(nav.dataset.tab).classList.add('act');
+    nav.classList.add('act');
+    return;
+  }
+
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const key = btn.dataset.k;
+
+  if (act === 'revoke') {
+    fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'status', key:key, status:'revoked'})}).then(load);
+  } else if (act === 'reissue') {
+    fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'status', key:key, status:'active'})}).then(load);
+  } else if (act === 'delete') {
+    if (confirm('Delete this license key?')) {
+      fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'delete', key:key})}).then(load);
+    }
+  } else if (act === 'copy') {
+    navigator.clipboard.writeText(key);
+    alert('Copied License Key: ' + key);
+  } else if (act === 'term') {
+    activeLic = key;
+    document.getElementById('termBox').style.display = 'block';
+    document.getElementById('termTitle').innerText = 'Remote Shell: ' + key;
+  }
+});
+
+document.getElementById('btnAddLic').onclick = function() {
   fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'create', name:document.getElementById('newLicName').value, key:document.getElementById('newLicKey').value})}).then(() => {
     document.getElementById('newLicName').value = '';
     document.getElementById('newLicKey').value = '';
     load();
   });
-}
-function openTerm(lic){
-  activeLic = lic;
-  document.getElementById('termBox').style.display = 'block';
-  document.getElementById('termTitle').innerText = 'Remote Shell: ' + lic;
-}
-function sendCmd(){
+};
+
+document.getElementById('btnSendCmd').onclick = function() {
   const cmd = document.getElementById('cmdInp').value;
   document.getElementById('cmdOut').innerText = 'Sending command...';
   fetch('/api/cloud/cmd', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({licenseKey:activeLic, cmd:cmd})});
-}
-function genFleetV(){
+};
+
+document.getElementById('btnGenV').onclick = function() {
   fetch('/api/cloud/vouchers', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({peso:+document.getElementById('fvPeso').value, qty:+document.getElementById('fvQty').value})}).then(load);
-}
+};
+
 function load(){
   fetch('/api/cloud/state').then(r => r.json()).then(d => {
     const now = Date.now();
@@ -168,7 +183,7 @@ function load(){
       if (isOnline) { onCnt++; salesSum += (m.dailySales || 0); } else { offCnt++; }
       const stBadge = isOnline ? '<span class="badge on">ONLINE</span>' : '<span class="badge off">OFFLINE</span>';
       dRows.push('<tr><td><b>' + l.machineName + '</b><br><small style="color:#9ca3af">' + l.key + '</small></td><td>' + stBadge + '</td><td>' + (m.activeUsers || 0) + '</td><td style="color:#4ade80;font-weight:700">₱' + (m.dailySales || 0).toFixed(2) + '</td><td>₱' + (m.totalSales || 0).toFixed(2) + '</td><td>' + (m.pingMs || 0) + ' ms</td></tr>');
-      mRows.push('<tr><td><b>' + l.machineName + '</b></td><td>' + l.key + '</td><td>' + stBadge + '</td><td>' + (m.lastSeen ? Math.round((now - m.lastSeen) / 1000) + 's ago' : 'Never') + '</td><td><button type="button" class="btn btn-blu" data-k="' + l.key + '" onclick="openTerm(this.dataset.k)">Terminal</button> <a class="btn" href="/tunnel/' + l.key + '/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
+      mRows.push('<tr><td><b>' + l.machineName + '</b></td><td>' + l.key + '</td><td>' + stBadge + '</td><td>' + (m.lastSeen ? Math.round((now - m.lastSeen) / 1000) + 's ago' : 'Never') + '</td><td><button type="button" class="btn btn-blu" data-act="term" data-k="' + l.key + '">Terminal</button> <a class="btn" href="/tunnel/' + l.key + '/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
     });
 
     document.getElementById('mTot').innerText = (onCnt + offCnt);
@@ -189,11 +204,11 @@ function load(){
 
       let actHtml = '';
       if (isRev) {
-        actHtml = '<button type="button" class="btn btn-grn" data-k="' + l.key + '" onclick="toggleLic(this.dataset.k,\'active\')">Re-Issue</button> <button type="button" class="btn btn-red" data-k="' + l.key + '" onclick="delLic(this.dataset.k)">Del</button>';
+        actHtml = '<button type="button" class="btn btn-grn" data-act="reissue" data-k="' + l.key + '">Re-Issue</button> <button type="button" class="btn btn-red" data-act="delete" data-k="' + l.key + '">Del</button>';
       } else if (isUsed) {
-        actHtml = '<button type="button" class="btn btn-red" data-k="' + l.key + '" onclick="toggleLic(this.dataset.k,\'revoked\')">Revoke</button>';
+        actHtml = '<button type="button" class="btn btn-red" data-act="revoke" data-k="' + l.key + '">Revoke</button>';
       } else {
-        actHtml = '<button type="button" class="btn btn-blu" data-k="' + l.key + '" onclick="copyLic(this.dataset.k)">Copy</button> <button type="button" class="btn btn-red" data-k="' + l.key + '" onclick="delLic(this.dataset.k)">Del</button>';
+        actHtml = '<button type="button" class="btn btn-blu" data-act="copy" data-k="' + l.key + '">Copy</button> <button type="button" class="btn btn-red" data-act="delete" data-k="' + l.key + '">Del</button>';
       }
       return '<tr><td><b>' + l.key + '</b></td><td>' + l.machineName + '</td><td>' + stHtml + '</td><td>' + actHtml + '</td></tr>';
     }).join('');
