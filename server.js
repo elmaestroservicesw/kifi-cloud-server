@@ -169,9 +169,11 @@ function load(){
         : (isUsed
             ? '<span class="badge on">USED • ' + l.boundHw + '</span>'
             : '<span class="badge avail">AVAILABLE</span>');
-      const actBtn = !isRev
-        ? '<button class="btn btn-red" onclick="toggleLic(\\''+l.key+'\\',\\'revoked\\')">Revoke</button>'
-        : '<button class="btn btn-grn" onclick="toggleLic(\\''+l.key+'\\',\\'active\\')">Re-Issue</button>';
+      const actBtn = isRev
+        ? '<button class="btn btn-grn" onclick="toggleLic(\''+l.key+'\',\'active\')">Re-Issue</button> <button class="btn btn-red" onclick="if(confirm(\'Delete license?\'))delLic(\''+l.key+'\')">Del</button>'
+        : (isUsed
+            ? '<button class="btn btn-red" onclick="toggleLic(\''+l.key+'\',\'revoked\')">Revoke</button>'
+            : '<button class="btn btn-blu" onclick="navigator.clipboard.writeText(\''+l.key+'\');alert(\'Copied: '+l.key+'\')">Copy</button> <button class="btn btn-red" onclick="if(confirm(\'Delete unused license?\'))delLic(\''+l.key+'\')">Del</button>');
       return '<tr><td><b>'+l.key+'</b></td><td>'+l.machineName+'</td><td>'+stHtml+'</td><td>'+actBtn+'</td></tr>';
     }).join('');
 
