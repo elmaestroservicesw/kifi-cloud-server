@@ -191,17 +191,24 @@ http.createServer(async (req, res) => {
     const key = (b.licenseKey || '').trim().toUpperCase();
     if (!key) return json({ valid: false, status: 'revoked' }, 400);
 
+    const hwId = (b.deviceId || 'UNKNOWN-HW').trim().toUpperCase();
     if (!db.licenses[key]) {
-      db.licenses[key] = { key, status: 'active', machineName: b.deviceId || 'New KiFi Unit', created: Date.now() };
+      return json({ valid: false, status: 'invalid', error: 'License is invalid' });
     }
     const lic = db.licenses[key];
     if (lic.status !== 'active') {
       delete db.machines[key];
       saveDb();
-      return json({ valid: false, status: 'revoked' });
+      return json({ valid: false, status: 'revoked', error: 'License is revoked' });
     }
-    if (!lic.machineName || lic.machineName === 'Unbound (Revoked)' || lic.machineName === 'Ready to Bind') {
-      lic.machineName = b.deviceId || 'KiFi Unit';
+    // Enforce strict 1-to-1 machine binding: return "License is invalid" if another machine tries to use it
+    if (!lic.boundHw) {
+      lic.boundHw = hwId;
+      if (!lic.machineName || lic.machineName === 'Unbound (Revoked)' || lic.machineName === 'Available (Unused)') {
+        lic.machineName = hwId;
+      }
+    } else if (lic.boundHw !== hwId) {
+      return json({ valid: false, status: 'invalid', error: 'License is invalid (already used by another machine)' });
     }
     db.machines[key] = {
       licenseKey: key,
@@ -244,16 +251,17 @@ http.createServer(async (req, res) => {
     const b = await readBody(req);
     if (b.action === 'status' && db.licenses[b.key]) {
       db.licenses[b.key].status = b.status;
+      delete db.machines[b.key];
+      db.licenses[b.key].boundHw = null;
       if (b.status === 'revoked') {
-        delete db.machines[b.key];
         db.licenses[b.key].machineName = 'Unbound (Revoked)';
       } else {
-        db.licenses[b.key].machineName = 'Ready to Bind';
+        db.licenses[b.key].machineName = 'Available (Unused)';
       }
       saveDb();
     } else if (b.action === 'create') {
       const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
-      db.licenses[k] = { key: k, status: 'active', machineName: b.name || 'KiFi Unit', created: Date.now() };
+      db.licenses[k] = { key: k, status: 'active', boundHw: null, machineName: b.name || 'Available (Unused)', created: Date.now() };
       saveDb();
     }
     return json({ ok: true });
