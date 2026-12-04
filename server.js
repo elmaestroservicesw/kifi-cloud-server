@@ -6,14 +6,9 @@ const PORT = process.env.PORT || 3000;
 const DB_FILE = './cloud_db.json';
 
 let db = {
-  adminUser: 'admin@kifi.local',
-  adminPass: 'admin123',
-  serverId: 'KIFI9VLRI10S',
-  latestVersion: 'v3.0.0-PRO',
-  otaUrl: '',
   licenses: {
-    'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', status: 'active', machineName: 'Main Vendo Unit 1', created: Date.now() },
-    'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', status: 'active', machineName: 'Vendo Unit 2', created: Date.now() }
+    'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
+    'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() }
   },
   machines: {},
   fleetVouchers: {},
@@ -40,26 +35,26 @@ function readBody(req) {
 
 const HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KiFi Cloud 2.0 - Dashboard</title>
+<title>KiFi Cloud 2.0 - 1:1 License & Fleet</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#09090b;color:#f4f4f5;font-family:'Segoe UI',system-ui,sans-serif;display:flex;min-height:100vh}
-.side{width:230px;background:#111217;border-right:1px solid rgba(255,255,255,.08);padding:18px 14px;display:flex;flex-direction:column;gap:6px}
+.side{width:235px;background:#111217;border-right:1px solid rgba(255,255,255,.08);padding:18px 14px;display:flex;flex-direction:column;gap:6px}
 .logo{font-size:19px;font-weight:900;color:#fff;margin-bottom:16px;display:flex;align-items:center;gap:8px}
 .logo span{background:#ea580c;padding:3px 8px;border-radius:6px;font-size:14px}
 .nav{background:transparent;color:#a1a1aa;border:none;text-align:left;padding:11px 12px;border-radius:9px;font-weight:700;font-size:13px;cursor:pointer}
 .nav.act,.nav:hover{background:rgba(234,88,12,.16);color:#fb923c}
-.main{flex:1;padding:24px;max-width:1100px}
+.main{flex:1;padding:24px;max-width:1150px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:16px 0}
 .card{background:#12131a;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px;margin-bottom:14px}
 .lbl{font-size:12px;color:#9ca3af}
 .val{font-size:26px;font-weight:900;margin-top:6px}
 .btn{background:#ea580c;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}
 .btn-grn{background:#16a34a}.btn-red{background:#dc2626}.btn-blu{background:#0284c7}
-.badge{padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800}
-.on{background:rgba(34,197,94,.2);color:#4ade80}.off{background:rgba(239,68,68,.2);color:#f87171}
+.badge{padding:4px 10px;border-radius:99px;font-size:11px;font-weight:800;display:inline-block}
+.on{background:rgba(34,197,94,.2);color:#4ade80}.off{background:rgba(239,68,68,.2);color:#f87171}.avail{background:rgba(56,189,248,.2);color:#38bdf8}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
-th,td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}
+th,td{padding:11px 8px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}
 input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 10px;border-radius:8px;font-size:13px}
 .sec{display:none}.sec.act{display:block}
 </style></head><body>
@@ -67,29 +62,29 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
   <div class="logo"><span>KiFi</span> Cloud 2.0</div>
   <button class="nav act" onclick="sw('dash',this)">📊 Dashboard</button>
   <button class="nav" onclick="sw('machines',this)">🖥️ Machines</button>
-  <button class="nav" onclick="sw('licenses',this)">🔑 Licenses</button>
+  <button class="nav" onclick="sw('licenses',this)">🔑 Licenses (1:1 Lock)</button>
   <button class="nav" onclick="sw('vouchers',this)">🎟️ Fleet Vouchers</button>
 </aside>
 <main class="main">
   <div id="dash" class="sec act">
     <h1 style="margin-bottom:14px;">Dashboard</h1>
     <div class="grid3">
-      <div class="card"><div class="lbl">Total Machines</div><div class="val" id="mTot">0</div><div class="lbl" id="mSub" style="margin-top:4px;">0 Online • 0 Offline</div></div>
-      <div class="card"><div class="lbl">Active Licenses</div><div class="val" style="color:#4ade80;" id="lTot">0</div></div>
+      <div class="card"><div class="lbl">Bound Machines</div><div class="val" id="mTot">0</div><div class="lbl" id="mSub" style="margin-top:4px;">0 Online • 0 Offline</div></div>
+      <div class="card"><div class="lbl">Active / Available Licenses</div><div class="val" style="color:#4ade80;" id="lTot">0</div></div>
       <div class="card"><div class="lbl">Centralized Today Sales</div><div class="val" style="color:#facc15;" id="sTot">₱0.00</div></div>
     </div>
     <div class="card">
-      <h3 style="margin-bottom:10px;">Live Machine Fleet</h3>
-      <table><thead><tr><th>Unit / License</th><th>Status</th><th>Users</th><th>Today Sales</th><th>Total Sales</th><th>Ping</th></tr></thead>
-      <tbody id="dashRows"></tbody></table>
+      <h3 style="margin-bottom:10px;">Live Bound Machine Fleet</h3>
+      <table><thead><tr><th>Unit / Hardware MAC</th><th>Status</th><th>Users</th><th>Today Sales</th><th>Total Sales</th><th>Ping</th></tr></thead>
+      <tbody id="dashRows"><tr><td colspan="6" style="text-align:center;color:#9ca3af;">No bound machines active</td></tr></tbody></table>
     </div>
   </div>
 
   <div id="machines" class="sec">
     <h1 style="margin-bottom:14px;">Machines &amp; Remote Access</h1>
     <div class="card">
-      <table><thead><tr><th>Machine</th><th>License</th><th>Status</th><th>Last Heartbeat</th><th>Remote Actions</th></tr></thead>
-      <tbody id="machRows"></tbody></table>
+      <table><thead><tr><th>Machine / MAC</th><th>License Key</th><th>Status</th><th>Last Heartbeat</th><th>Remote Actions</th></tr></thead>
+      <tbody id="machRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No machines bound yet</td></tr></tbody></table>
     </div>
     <div class="card" id="termBox" style="display:none;">
       <h3 id="termTitle" style="margin-bottom:8px;">Remote Shell</h3>
@@ -99,9 +94,9 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
   </div>
 
   <div id="licenses" class="sec">
-    <h1 style="margin-bottom:14px;">WiFi Licenses</h1>
+    <h1 style="margin-bottom:14px;">WiFi Licenses (Strict 1-to-1 Machine Lock)</h1>
     <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;">
-      <input id="newLicName" placeholder="Machine Name (e.g. Vendo 3)">
+      <input id="newLicName" placeholder="Label (e.g. Vendo Unit 3)">
       <input id="newLicKey" placeholder="Custom Key (Optional)">
       <button class="btn btn-grn" onclick="addLic()">+ Generate License</button>
     </div>
@@ -158,18 +153,27 @@ function load(){
       dRows.push('<tr><td><b>'+l.machineName+'</b><br><small style="color:#9ca3af">'+l.key+'</small></td><td>'+stBadge+'</td><td>'+(m.activeUsers||0)+'</td><td style="color:#4ade80;font-weight:700">₱'+(m.dailySales||0).toFixed(2)+'</td><td>₱'+(m.totalSales||0).toFixed(2)+'</td><td>'+(m.pingMs||0)+' ms</td></tr>');
       mRows.push('<tr><td><b>'+l.machineName+'</b></td><td>'+l.key+'</td><td>'+stBadge+'</td><td>'+(m.lastSeen?Math.round((now-m.lastSeen)/1000)+'s ago':'Never')+'</td><td><button class="btn btn-blu" onclick="openTerm(\\''+l.key+'\\')">Terminal</button> <a class="btn" href="/tunnel/'+l.key+'/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
     });
-    const boundCnt = onCnt + offCnt; document.getElementById('mTot').innerText=boundCnt;
+    document.getElementById('mTot').innerText=(onCnt+offCnt);
     document.getElementById('mSub').innerText=onCnt+' Online • '+offCnt+' Offline';
     document.getElementById('lTot').innerText=lics.filter(x=>x.status==='active').length;
     document.getElementById('sTot').innerText='₱'+salesSum.toFixed(2);
-    document.getElementById('dashRows').innerHTML=dRows.join('');
-    document.getElementById('machRows').innerHTML=mRows.join('');
+    document.getElementById('dashRows').innerHTML=dRows.length?dRows.join(''):'<tr><td colspan="6" style="text-align:center;color:#9ca3af;">No bound machines active</td></tr>';
+    document.getElementById('machRows').innerHTML=mRows.length?mRows.join(''):'<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No machines bound yet</td></tr>';
+
     document.getElementById('licRows').innerHTML=lics.map(l=>{
-      const actBtn=l.status==='active'
-        ?'<button class="btn btn-red" onclick="toggleLic(\\''+l.key+'\\',\\'revoked\\')">Revoke</button>'
-        :'<button class="btn btn-grn" onclick="toggleLic(\\''+l.key+'\\',\\'active\\')">Re-Issue</button>';
-      return '<tr><td><b>'+l.key+'</b></td><td>'+l.machineName+'</td><td><span class="badge '+(l.status==='active'?'on':'off')+'">'+l.status.toUpperCase()+'</span></td><td>'+actBtn+'</td></tr>';
+      const isRev = l.status !== 'active';
+      const isUsed = !isRev && !!l.boundHw;
+      const stHtml = isRev
+        ? '<span class="badge off">REVOKED (UNBOUND)</span>'
+        : (isUsed
+            ? '<span class="badge on">USED • ' + l.boundHw + '</span>'
+            : '<span class="badge avail">AVAILABLE</span>');
+      const actBtn = !isRev
+        ? '<button class="btn btn-red" onclick="toggleLic(\\''+l.key+'\\',\\'revoked\\')">Revoke</button>'
+        : '<button class="btn btn-grn" onclick="toggleLic(\\''+l.key+'\\',\\'active\\')">Re-Issue</button>';
+      return '<tr><td><b>'+l.key+'</b></td><td>'+l.machineName+'</td><td>'+stHtml+'</td><td>'+actBtn+'</td></tr>';
     }).join('');
+
     if(activeLic && d.cmdResults[activeLic]) document.getElementById('cmdOut').innerText=d.cmdResults[activeLic];
     document.getElementById('fvList').innerText=Object.entries(d.fleetVouchers||{}).filter(v=>!v[1].used).map(v=>v[0]+' (₱'+v[1].peso+')').join(', ')||'No active fleet vouchers';
   });
@@ -181,18 +185,16 @@ http.createServer(async (req, res) => {
   const [url] = req.url.split('?');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-store, must-revalidate');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
   const json = (o, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
 
-  // 1. HEARTBEAT ENDPOINT FOR ORANGE PI ONE MACHINES
   if (url === '/api/v1/heartbeat' && req.method === 'POST') {
     const b = await readBody(req);
     const key = (b.licenseKey || '').trim().toUpperCase();
-    if (!key) return json({ valid: false, status: 'revoked' }, 400);
-
     const hwId = (b.deviceId || 'UNKNOWN-HW').trim().toUpperCase();
-    if (!db.licenses[key]) {
+    if (!key || !db.licenses[key]) {
       return json({ valid: false, status: 'invalid', error: 'License is invalid' });
     }
     const lic = db.licenses[key];
@@ -201,7 +203,6 @@ http.createServer(async (req, res) => {
       saveDb();
       return json({ valid: false, status: 'revoked', error: 'License is revoked' });
     }
-    // Enforce strict 1-to-1 machine binding: return "License is invalid" if another machine tries to use it
     if (!lic.boundHw) {
       lic.boundHw = hwId;
       if (!lic.machineName || lic.machineName === 'Unbound (Revoked)' || lic.machineName === 'Available (Unused)') {
@@ -210,9 +211,10 @@ http.createServer(async (req, res) => {
     } else if (lic.boundHw !== hwId) {
       return json({ valid: false, status: 'invalid', error: 'License is invalid (already used by another machine)' });
     }
+
     db.machines[key] = {
       licenseKey: key,
-      deviceId: b.deviceId || 'OPI-H3',
+      deviceId: hwId,
       dailySales: Number(b.dailySales || 0),
       totalSales: Number(b.totalSales || 0),
       activeUsers: Number(b.activeUsers || 0),
@@ -234,17 +236,14 @@ http.createServer(async (req, res) => {
 
     saveDb();
     return json({
-      valid: lic.status === 'active',
-      status: lic.status,
+      valid: true,
+      status: 'active',
       fleetVouchers: db.fleetVouchers,
       cmd: pendingCmd,
-      httpReqs: pendingHttp,
-      latestVersion: db.latestVersion,
-      otaUrl: db.otaUrl
+      httpReqs: pendingHttp
     });
   }
 
-  // 2. CLOUD DASHBOARD API
   if (url === '/api/cloud/state') return json(db);
 
   if (url === '/api/cloud/license' && req.method === 'POST') {
@@ -253,11 +252,7 @@ http.createServer(async (req, res) => {
       db.licenses[b.key].status = b.status;
       delete db.machines[b.key];
       db.licenses[b.key].boundHw = null;
-      if (b.status === 'revoked') {
-        db.licenses[b.key].machineName = 'Unbound (Revoked)';
-      } else {
-        db.licenses[b.key].machineName = 'Available (Unused)';
-      }
+      db.licenses[b.key].machineName = (b.status === 'revoked') ? 'Unbound (Revoked)' : 'Available (Unused)';
       saveDb();
     } else if (b.action === 'create') {
       const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
@@ -285,7 +280,6 @@ http.createServer(async (req, res) => {
     return json({ ok: true });
   }
 
-  // 3. REMOTE ADMIN TUNNEL (/tunnel/:licenseKey/admin)
   if (url.startsWith('/tunnel/')) {
     const parts = url.split('/');
     const licKey = (parts[2] || '').toUpperCase();
@@ -313,4 +307,4 @@ http.createServer(async (req, res) => {
 
   res.writeHead(200, { 'Content-Type': 'text/html' });
   res.end(HTML);
-}).listen(PORT, '0.0.0.0', () => console.log('KiFi Cloud 2.0 Clean Server running on port', PORT));
+}).listen(PORT, '0.0.0.0', () => console.log('KiFi Cloud 2.0 1-to-1 Lock Server running on port', PORT));
