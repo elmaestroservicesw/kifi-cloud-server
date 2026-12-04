@@ -6,6 +6,8 @@ const PORT = process.env.PORT || 3000;
 const DB_FILE = './cloud_db.json';
 
 let db = {
+  adminUser: 'admin',
+  adminPass: 'admin123',
   licenses: {
     'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
     'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() }
@@ -19,10 +21,30 @@ let db = {
 };
 
 if (fs.existsSync(DB_FILE)) {
-  try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) {}
+  try {
+    const saved = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    db = Object.assign(db, saved);
+  } catch (e) {}
 }
 function saveDb() {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
+}
+
+const activeTokens = new Set();
+
+function parseCookies(req) {
+  const out = {};
+  (req.headers.cookie || '').split(';').forEach(p => {
+    const [k, v] = p.trim().split('=');
+    if (k) out[k] = v;
+  });
+  return out;
+}
+
+function isAuthed(req) {
+  const hdr = req.headers['x-cloud-token'] || '';
+  const ck = parseCookies(req).kifi_cloud_tok || '';
+  return (hdr && activeTokens.has(hdr)) || (ck && activeTokens.has(ck));
 }
 
 function readBody(req) {
@@ -35,7 +57,7 @@ function readBody(req) {
 
 const HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KiFi Cloud 2.0 - 1:1 License & Fleet</title>
+<title>KiFi Cloud 2.0 - Fleet & License Manager</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#09090b;color:#f4f4f5;font-family:'Segoe UI',system-ui,sans-serif;display:flex;min-height:100vh}
@@ -55,16 +77,36 @@ body{background:#09090b;color:#f4f4f5;font-family:'Segoe UI',system-ui,sans-seri
 .on{background:rgba(34,197,94,.2);color:#4ade80}.off{background:rgba(239,68,68,.2);color:#f87171}.avail{background:rgba(56,189,248,.2);color:#38bdf8}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 th,td{padding:11px 8px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}
-input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 10px;border-radius:8px;font-size:13px}
+input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 11px;border-radius:8px;font-size:13px}
 .sec{display:none}.sec.act{display:block}
+.login-gate{position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at top,#27150c,#09090b 80%);display:flex;justify-content:center;align-items:center;padding:18px}
+.login-box{background:#12131a;border:2px solid #ea580c;border-radius:20px;padding:28px;width:100%;max-width:370px;text-align:center;box-shadow:0 0 35px rgba(234,88,12,.25)}
 </style></head><body>
+
+<!-- LOGIN GATE -->
+<div class="login-gate" id="cloudLoginGate">
+  <div class="login-box">
+    <div style="font-size:22px;font-weight:900;color:#fff;margin-bottom:6px;"><span style="background:#ea580c;padding:3px 8px;border-radius:6px;font-size:16px;">KiFi</span> Cloud 2.0</div>
+    <p style="font-size:12px;color:#9ca3af;margin-bottom:18px;">Authorized Administrator Access Only</p>
+    <input type="text" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Username" value="admin">
+    <input type="password" id="cPass" style="width:100%;margin-bottom:14px;" placeholder="Password">
+    <button type="button" class="btn" id="btnCloudLogin" style="width:100%;padding:12px;font-size:14px;">SIGN IN TO CLOUD</button>
+    <div id="cLoginErr" style="color:#f87171;font-size:12px;margin-top:10px;display:none;">Invalid username or password!</div>
+  </div>
+</div>
+
 <aside class="side">
   <div class="logo"><span>KiFi</span> Cloud 2.0</div>
   <button type="button" class="nav act" data-tab="dash">📊 Dashboard</button>
   <button type="button" class="nav" data-tab="machines">🖥️ Machines</button>
   <button type="button" class="nav" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
   <button type="button" class="nav" data-tab="vouchers">🎟️ Fleet Vouchers</button>
+  <button type="button" class="nav" data-tab="account">⚙️ Account &amp; Security</button>
+  <div style="margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);">
+    <button type="button" class="btn btn-red" id="btnCloudLogout" style="width:100%;">🚪 Logout</button>
+  </div>
 </aside>
+
 <main class="main">
   <div id="dash" class="sec act">
     <h1 style="margin-bottom:14px;">Dashboard</h1>
@@ -115,9 +157,77 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
     </div>
     <div class="card" id="fvList" style="font-family:monospace;color:#facc15;font-size:13px;"></div>
   </div>
+
+  <div id="account" class="sec">
+    <h1 style="margin-bottom:14px;">Cloud Account &amp; Password</h1>
+    <div class="card" style="max-width:440px;">
+      <div style="margin-bottom:12px;"><label class="lbl" style="display:block;margin-bottom:5px;">New Admin Username</label><input id="updUser" style="width:100%;" placeholder="admin"></div>
+      <div style="margin-bottom:14px;"><label class="lbl" style="display:block;margin-bottom:5px;">New Admin Password</label><input type="password" id="updPass" style="width:100%;" placeholder="Enter new password"></div>
+      <button type="button" class="btn btn-grn" id="btnSaveAcct">Update Cloud Credentials</button>
+    </div>
+  </div>
 </main>
+
 <script>
 let activeLic = '';
+let cloudToken = sessionStorage.getItem('kifi_cloud_token') || '';
+
+function apiPost(url, data) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-cloud-token': cloudToken },
+    body: JSON.stringify(data || {})
+  }).then(r => {
+    if (r.status === 401) { doLogoutUI(); throw new Error('Unauthorized'); }
+    return r.json();
+  });
+}
+
+function doLogoutUI() {
+  cloudToken = '';
+  sessionStorage.removeItem('kifi_cloud_token');
+  document.cookie = 'kifi_cloud_tok=; path=/; max-age=0';
+  document.getElementById('cPass').value = '';
+  document.getElementById('cloudLoginGate').style.display = 'flex';
+}
+
+function submitCloudLogin() {
+  const username = document.getElementById('cUser').value.trim();
+  const password = document.getElementById('cPass').value;
+  fetch('/api/cloud/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  }).then(r => r.json()).then(d => {
+    if (d.ok && d.token) {
+      cloudToken = d.token;
+      sessionStorage.setItem('kifi_cloud_token', cloudToken);
+      document.cookie = 'kifi_cloud_tok=' + cloudToken + '; path=/; SameSite=Lax';
+      document.getElementById('cloudLoginGate').style.display = 'none';
+      document.getElementById('cLoginErr').style.display = 'none';
+      load();
+    } else {
+      document.getElementById('cLoginErr').style.display = 'block';
+    }
+  });
+}
+
+document.getElementById('btnCloudLogin').onclick = submitCloudLogin;
+document.getElementById('cPass').onkeydown = function(e) { if (e.key === 'Enter') submitCloudLogin(); };
+document.getElementById('btnCloudLogout').onclick = function() {
+  apiPost('/api/cloud/logout', {}).catch(() => {});
+  doLogoutUI();
+};
+
+document.getElementById('btnSaveAcct').onclick = function() {
+  const newUser = document.getElementById('updUser').value.trim();
+  const newPass = document.getElementById('updPass').value;
+  if (!newPass) return alert('Enter a new password!');
+  apiPost('/api/cloud/account', { newUser, newPass }).then(() => {
+    document.getElementById('updPass').value = '';
+    alert('Cloud Username & Password Updated!');
+  });
+};
 
 document.addEventListener('click', function(e) {
   const nav = e.target.closest('.nav[data-tab]');
@@ -135,12 +245,12 @@ document.addEventListener('click', function(e) {
   const key = btn.dataset.k;
 
   if (act === 'revoke') {
-    fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'status', key:key, status:'revoked'})}).then(load);
+    apiPost('/api/cloud/license', {action:'status', key:key, status:'revoked'}).then(load);
   } else if (act === 'reissue') {
-    fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'status', key:key, status:'active'})}).then(load);
+    apiPost('/api/cloud/license', {action:'status', key:key, status:'active'}).then(load);
   } else if (act === 'delete') {
     if (confirm('Delete this license key?')) {
-      fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'delete', key:key})}).then(load);
+      apiPost('/api/cloud/license', {action:'delete', key:key}).then(load);
     }
   } else if (act === 'copy') {
     navigator.clipboard.writeText(key);
@@ -153,7 +263,7 @@ document.addEventListener('click', function(e) {
 });
 
 document.getElementById('btnAddLic').onclick = function() {
-  fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'create', name:document.getElementById('newLicName').value, key:document.getElementById('newLicKey').value})}).then(() => {
+  apiPost('/api/cloud/license', {action:'create', name:document.getElementById('newLicName').value, key:document.getElementById('newLicKey').value}).then(() => {
     document.getElementById('newLicName').value = '';
     document.getElementById('newLicKey').value = '';
     load();
@@ -163,15 +273,20 @@ document.getElementById('btnAddLic').onclick = function() {
 document.getElementById('btnSendCmd').onclick = function() {
   const cmd = document.getElementById('cmdInp').value;
   document.getElementById('cmdOut').innerText = 'Sending command...';
-  fetch('/api/cloud/cmd', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({licenseKey:activeLic, cmd:cmd})});
+  apiPost('/api/cloud/cmd', {licenseKey:activeLic, cmd:cmd});
 };
 
 document.getElementById('btnGenV').onclick = function() {
-  fetch('/api/cloud/vouchers', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({peso:+document.getElementById('fvPeso').value, qty:+document.getElementById('fvQty').value})}).then(load);
+  apiPost('/api/cloud/vouchers', {peso:+document.getElementById('fvPeso').value, qty:+document.getElementById('fvQty').value}).then(load);
 };
 
 function load(){
-  fetch('/api/cloud/state').then(r => r.json()).then(d => {
+  if (!cloudToken) return;
+  fetch('/api/cloud/state', { headers: { 'x-cloud-token': cloudToken } }).then(r => {
+    if (r.status === 401) { doLogoutUI(); throw new Error('Unauthorized'); }
+    return r.json();
+  }).then(d => {
+    document.getElementById('cloudLoginGate').style.display = 'none';
     const now = Date.now();
     const lics = Object.values(d.licenses || {});
     let onCnt = 0, offCnt = 0, salesSum = 0;
@@ -215,21 +330,26 @@ function load(){
 
     if (activeLic && d.cmdResults[activeLic]) document.getElementById('cmdOut').innerText = d.cmdResults[activeLic];
     document.getElementById('fvList').innerText = Object.entries(d.fleetVouchers || {}).filter(v => !v[1].used).map(v => v[0] + ' (₱' + v[1].peso + ')').join(', ') || 'No active fleet vouchers';
-  });
+  }).catch(() => {});
 }
-load();
+
+if (cloudToken) {
+  document.cookie = 'kifi_cloud_tok=' + cloudToken + '; path=/; SameSite=Lax';
+  load();
+}
 setInterval(load, 2500);
 </script></body></html>`;
 
 http.createServer(async (req, res) => {
   const [url] = req.url.split('?');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-cloud-token');
   res.setHeader('Cache-Control', 'no-store, must-revalidate');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
   const json = (o, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
 
+  // 1. Public Heartbeat for Orange Pi One units
   if (url === '/api/v1/heartbeat' && req.method === 'POST') {
     const b = await readBody(req);
     const key = (b.licenseKey || '').trim().toUpperCase();
@@ -284,47 +404,86 @@ http.createServer(async (req, res) => {
     });
   }
 
-  if (url === '/api/cloud/state') return json(db);
-
-  if (url === '/api/cloud/license' && req.method === 'POST') {
+  // 2. Cloud Login / Logout
+  if (url === '/api/cloud/login' && req.method === 'POST') {
     const b = await readBody(req);
-    if (b.action === 'status' && db.licenses[b.key]) {
-      db.licenses[b.key].status = b.status;
-      delete db.machines[b.key];
-      db.licenses[b.key].boundHw = null;
-      db.licenses[b.key].machineName = (b.status === 'revoked') ? 'Unbound (Revoked)' : 'Available (Unused)';
-      saveDb();
-    } else if (b.action === 'delete' && db.licenses[b.key]) {
-      delete db.licenses[b.key];
-      delete db.machines[b.key];
-      saveDb();
-    } else if (b.action === 'create') {
-      const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
-      db.licenses[k] = { key: k, status: 'active', boundHw: null, machineName: b.name || 'Available (Unused)', created: Date.now() };
-      saveDb();
+    if (b.username === (db.adminUser || 'admin') && b.password === (db.adminPass || 'admin123')) {
+      const tok = crypto.randomBytes(16).toString('hex');
+      activeTokens.add(tok);
+      return json({ ok: true, token: tok });
     }
+    return json({ ok: false }, 401);
+  }
+
+  if (url === '/api/cloud/logout' && req.method === 'POST') {
+    const hdr = req.headers['x-cloud-token'] || '';
+    if (hdr) activeTokens.delete(hdr);
     return json({ ok: true });
   }
 
-  if (url === '/api/cloud/cmd' && req.method === 'POST') {
-    const b = await readBody(req);
-    if (b.licenseKey && b.cmd) db.cmdQueue[b.licenseKey] = b.cmd;
-    return json({ ok: true });
-  }
+  // 3. Protected Cloud APIs
+  if (url.startsWith('/api/cloud/')) {
+    if (!isAuthed(req)) return json({ ok: false, error: 'Unauthorized' }, 401);
 
-  if (url === '/api/cloud/vouchers' && req.method === 'POST') {
-    const b = await readBody(req);
-    const peso = Number(b.peso || 5), qty = Math.min(50, Number(b.qty || 1));
-    const secMap = { 1: 900, 5: 18000, 10: 43200, 50: 259200 };
-    for (let i = 0; i < qty; i++) {
-      const code = 'KIFI-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-      db.fleetVouchers[code] = { peso, seconds: secMap[peso] || (peso * 900), used: false };
+    if (url === '/api/cloud/state') {
+      const safeCopy = Object.assign({}, db);
+      delete safeCopy.adminPass;
+      return json(safeCopy);
     }
-    saveDb();
-    return json({ ok: true });
+
+    if (url === '/api/cloud/account' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (b.newUser) db.adminUser = b.newUser;
+      if (b.newPass) db.adminPass = b.newPass;
+      saveDb();
+      return json({ ok: true });
+    }
+
+    if (url === '/api/cloud/license' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (b.action === 'status' && db.licenses[b.key]) {
+        db.licenses[b.key].status = b.status;
+        delete db.machines[b.key];
+        db.licenses[b.key].boundHw = null;
+        db.licenses[b.key].machineName = (b.status === 'revoked') ? 'Unbound (Revoked)' : 'Available (Unused)';
+        saveDb();
+      } else if (b.action === 'delete' && db.licenses[b.key]) {
+        delete db.licenses[b.key];
+        delete db.machines[b.key];
+        saveDb();
+      } else if (b.action === 'create') {
+        const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
+        db.licenses[k] = { key: k, status: 'active', boundHw: null, machineName: b.name || 'Available (Unused)', created: Date.now() };
+        saveDb();
+      }
+      return json({ ok: true });
+    }
+
+    if (url === '/api/cloud/cmd' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (b.licenseKey && b.cmd) db.cmdQueue[b.licenseKey] = b.cmd;
+      return json({ ok: true });
+    }
+
+    if (url === '/api/cloud/vouchers' && req.method === 'POST') {
+      const b = await readBody(req);
+      const peso = Number(b.peso || 5), qty = Math.min(50, Number(b.qty || 1));
+      const secMap = { 1: 900, 5: 18000, 10: 43200, 50: 259200 };
+      for (let i = 0; i < qty; i++) {
+        const code = 'KIFI-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+        db.fleetVouchers[code] = { peso, seconds: secMap[peso] || (peso * 900), used: false };
+      }
+      saveDb();
+      return json({ ok: true });
+    }
   }
 
+  // 4. Protected Remote Tunnel (/tunnel/:licenseKey/admin)
   if (url.startsWith('/tunnel/')) {
+    if (!isAuthed(req)) {
+      res.writeHead(302, { Location: '/' });
+      return res.end();
+    }
     const parts = url.split('/');
     const licKey = (parts[2] || '').toUpperCase();
     const targetPath = '/' + parts.slice(3).join('/');
@@ -351,4 +510,4 @@ http.createServer(async (req, res) => {
 
   res.writeHead(200, { 'Content-Type': 'text/html' });
   res.end(HTML);
-}).listen(PORT, '0.0.0.0', () => console.log('KiFi Cloud 2.0 1-to-1 Lock Server running on port', PORT));
+}).listen(PORT, '0.0.0.0', () => console.log('KiFi Cloud 2.0 Protected Server running on port', PORT));
