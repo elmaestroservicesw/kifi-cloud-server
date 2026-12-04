@@ -124,6 +124,7 @@ function sw(id, btn){
   document.getElementById(id).classList.add('act');
   btn.classList.add('act');
 }
+function delLic(key){ fetch('/api/cloud/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',key})}).then(load); }
 function toggleLic(key, status){
   fetch('/api/cloud/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status',key,status})}).then(load);
 }
@@ -254,7 +255,7 @@ http.createServer(async (req, res) => {
       db.licenses[b.key].boundHw = null;
       db.licenses[b.key].machineName = (b.status === 'revoked') ? 'Unbound (Revoked)' : 'Available (Unused)';
       saveDb();
-    } else if (b.action === 'create') {
+    } else if (b.action === 'delete' && db.licenses[b.key]) { delete db.licenses[b.key]; delete db.machines[b.key]; saveDb(); } else if (b.action === 'create') {
       const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
       db.licenses[k] = { key: k, status: 'active', boundHw: null, machineName: b.name || 'Available (Unused)', created: Date.now() };
       saveDb();
