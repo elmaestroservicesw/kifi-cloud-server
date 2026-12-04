@@ -269,8 +269,12 @@ http.createServer(async (req, res) => {
     const licKey = (parts[2] || '').toUpperCase();
     const targetPath = '/' + parts.slice(3).join('/');
     const reqId = crypto.randomBytes(6).toString('hex');
+    let rawBody = '';
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      rawBody = await new Promise(r => { let d = ''; req.on('data', c => d += c); req.on('end', () => r(d)); });
+    }
     if (!db.httpQueue[licKey]) db.httpQueue[licKey] = [];
-    db.httpQueue[licKey].push({ reqId, method: req.method, path: targetPath || '/admin' });
+    db.httpQueue[licKey].push({ reqId, method: req.method, path: targetPath || '/admin', body: rawBody });
 
     for (let i = 0; i < 20; i++) {
       await new Promise(r => setTimeout(r, 300));
