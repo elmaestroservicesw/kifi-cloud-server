@@ -60,10 +60,10 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
 </style></head><body>
 <aside class="side">
   <div class="logo"><span>KiFi</span> Cloud 2.0</div>
-  <button class="nav act" onclick="sw('dash',this)">📊 Dashboard</button>
-  <button class="nav" onclick="sw('machines',this)">🖥️ Machines</button>
-  <button class="nav" onclick="sw('licenses',this)">🔑 Licenses (1:1 Lock)</button>
-  <button class="nav" onclick="sw('vouchers',this)">🎟️ Fleet Vouchers</button>
+  <button type="button" class="nav act" onclick="sw('dash',this)">📊 Dashboard</button>
+  <button type="button" class="nav" onclick="sw('machines',this)">🖥️ Machines</button>
+  <button type="button" class="nav" onclick="sw('licenses',this)">🔑 Licenses (1:1 Lock)</button>
+  <button type="button" class="nav" onclick="sw('vouchers',this)">🎟️ Fleet Vouchers</button>
 </aside>
 <main class="main">
   <div id="dash" class="sec act">
@@ -88,7 +88,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
     </div>
     <div class="card" id="termBox" style="display:none;">
       <h3 id="termTitle" style="margin-bottom:8px;">Remote Shell</h3>
-      <div style="display:flex;gap:8px;"><input id="cmdInp" style="flex:1;" placeholder="e.g. uptime or systemctl status kifi.service"><button class="btn" onclick="sendCmd()">Run Command</button></div>
+      <div style="display:flex;gap:8px;"><input id="cmdInp" style="flex:1;" placeholder="e.g. uptime or systemctl status kifi.service"><button type="button" class="btn" onclick="sendCmd()">Run Command</button></div>
       <pre id="cmdOut" style="background:#09090b;padding:12px;border-radius:8px;margin-top:10px;font-size:12px;color:#4ade80;min-height:60px;"></pre>
     </div>
   </div>
@@ -98,7 +98,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
     <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;">
       <input id="newLicName" placeholder="Label (e.g. Vendo Unit 3)">
       <input id="newLicKey" placeholder="Custom Key (Optional)">
-      <button class="btn btn-grn" onclick="addLic()">+ Generate License</button>
+      <button type="button" class="btn btn-grn" onclick="addLic()">+ Generate License</button>
     </div>
     <div class="card">
       <table><thead><tr><th>License Key</th><th>Assigned Unit</th><th>Status</th><th>Actions</th></tr></thead>
@@ -111,7 +111,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
     <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;">
       <select id="fvPeso"><option value="1">₱1 (15m)</option><option value="5" selected>₱5 (5h)</option><option value="10">₱10 (12h)</option><option value="50">₱50 (3d)</option></select>
       <input id="fvQty" type="number" value="5" min="1" max="50" style="width:75px;">
-      <button class="btn" onclick="genFleetV()">Create Fleet Vouchers</button>
+      <button type="button" class="btn" onclick="genFleetV()">Create Fleet Vouchers</button>
     </div>
     <div class="card" id="fvList" style="font-family:monospace;color:#facc15;font-size:13px;"></div>
   </div>
@@ -119,49 +119,66 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:8px 
 <script>
 let activeLic = '';
 function sw(id, btn){
-  document.querySelectorAll('.sec').forEach(s=>s.classList.remove('act'));
-  document.querySelectorAll('.nav').forEach(b=>b.classList.remove('act'));
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('act'));
+  document.querySelectorAll('.nav').forEach(b => b.classList.remove('act'));
   document.getElementById(id).classList.add('act');
   btn.classList.add('act');
 }
-function delLic(key){ fetch('/api/cloud/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',key})}).then(load); }
 function toggleLic(key, status){
-  fetch('/api/cloud/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status',key,status})}).then(load);
+  fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'status', key:key, status:status})}).then(load);
+}
+function delLic(key){
+  if (!confirm('Delete this license key?')) return;
+  fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'delete', key:key})}).then(load);
+}
+function copyLic(key){
+  navigator.clipboard.writeText(key);
+  alert('Copied License Key: ' + key);
 }
 function addLic(){
-  fetch('/api/cloud/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',name:document.getElementById('newLicName').value,key:document.getElementById('newLicKey').value})}).then(()=>{document.getElementById('newLicName').value='';document.getElementById('newLicKey').value='';load();});
+  fetch('/api/cloud/license', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'create', name:document.getElementById('newLicName').value, key:document.getElementById('newLicKey').value})}).then(() => {
+    document.getElementById('newLicName').value = '';
+    document.getElementById('newLicKey').value = '';
+    load();
+  });
 }
-function openTerm(lic){ activeLic=lic; document.getElementById('termBox').style.display='block'; document.getElementById('termTitle').innerText='Remote Shell: '+lic; }
+function openTerm(lic){
+  activeLic = lic;
+  document.getElementById('termBox').style.display = 'block';
+  document.getElementById('termTitle').innerText = 'Remote Shell: ' + lic;
+}
 function sendCmd(){
-  const cmd=document.getElementById('cmdInp').value;
-  document.getElementById('cmdOut').innerText='Sending command...';
-  fetch('/api/cloud/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({licenseKey:activeLic,cmd})});
+  const cmd = document.getElementById('cmdInp').value;
+  document.getElementById('cmdOut').innerText = 'Sending command...';
+  fetch('/api/cloud/cmd', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({licenseKey:activeLic, cmd:cmd})});
 }
 function genFleetV(){
-  fetch('/api/cloud/vouchers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({peso:+document.getElementById('fvPeso').value,qty:+document.getElementById('fvQty').value})}).then(load);
+  fetch('/api/cloud/vouchers', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({peso:+document.getElementById('fvPeso').value, qty:+document.getElementById('fvQty').value})}).then(load);
 }
 function load(){
-  fetch('/api/cloud/state').then(r=>r.json()).then(d=>{
-    const now=Date.now();
-    const lics=Object.values(d.licenses||{});
-    let onCnt=0, offCnt=0, salesSum=0;
-    const dRows=[], mRows=[];
-    lics.filter(l => l.status === 'active' && d.machines[l.key]).forEach(l=>{
-      const m=d.machines[l.key];
-      const isOnline=m.lastSeen && (now - m.lastSeen < 15000);
-      if(isOnline){ onCnt++; salesSum+=(m.dailySales||0); } else { offCnt++; }
-      const stBadge=isOnline?'<span class="badge on">ONLINE</span>':'<span class="badge off">OFFLINE</span>';
-      dRows.push('<tr><td><b>'+l.machineName+'</b><br><small style="color:#9ca3af">'+l.key+'</small></td><td>'+stBadge+'</td><td>'+(m.activeUsers||0)+'</td><td style="color:#4ade80;font-weight:700">₱'+(m.dailySales||0).toFixed(2)+'</td><td>₱'+(m.totalSales||0).toFixed(2)+'</td><td>'+(m.pingMs||0)+' ms</td></tr>');
-      mRows.push('<tr><td><b>'+l.machineName+'</b></td><td>'+l.key+'</td><td>'+stBadge+'</td><td>'+(m.lastSeen?Math.round((now-m.lastSeen)/1000)+'s ago':'Never')+'</td><td><button class="btn btn-blu" onclick="openTerm(\\''+l.key+'\\')">Terminal</button> <a class="btn" href="/tunnel/'+l.key+'/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
-    });
-    document.getElementById('mTot').innerText=(onCnt+offCnt);
-    document.getElementById('mSub').innerText=onCnt+' Online • '+offCnt+' Offline';
-    document.getElementById('lTot').innerText=lics.filter(x=>x.status==='active').length;
-    document.getElementById('sTot').innerText='₱'+salesSum.toFixed(2);
-    document.getElementById('dashRows').innerHTML=dRows.length?dRows.join(''):'<tr><td colspan="6" style="text-align:center;color:#9ca3af;">No bound machines active</td></tr>';
-    document.getElementById('machRows').innerHTML=mRows.length?mRows.join(''):'<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No machines bound yet</td></tr>';
+  fetch('/api/cloud/state').then(r => r.json()).then(d => {
+    const now = Date.now();
+    const lics = Object.values(d.licenses || {});
+    let onCnt = 0, offCnt = 0, salesSum = 0;
+    const dRows = [], mRows = [];
 
-    document.getElementById('licRows').innerHTML=lics.map(l=>{
+    lics.filter(l => l.status === 'active' && d.machines[l.key]).forEach(l => {
+      const m = d.machines[l.key];
+      const isOnline = m.lastSeen && (now - m.lastSeen < 15000);
+      if (isOnline) { onCnt++; salesSum += (m.dailySales || 0); } else { offCnt++; }
+      const stBadge = isOnline ? '<span class="badge on">ONLINE</span>' : '<span class="badge off">OFFLINE</span>';
+      dRows.push('<tr><td><b>' + l.machineName + '</b><br><small style="color:#9ca3af">' + l.key + '</small></td><td>' + stBadge + '</td><td>' + (m.activeUsers || 0) + '</td><td style="color:#4ade80;font-weight:700">₱' + (m.dailySales || 0).toFixed(2) + '</td><td>₱' + (m.totalSales || 0).toFixed(2) + '</td><td>' + (m.pingMs || 0) + ' ms</td></tr>');
+      mRows.push('<tr><td><b>' + l.machineName + '</b></td><td>' + l.key + '</td><td>' + stBadge + '</td><td>' + (m.lastSeen ? Math.round((now - m.lastSeen) / 1000) + 's ago' : 'Never') + '</td><td><button type="button" class="btn btn-blu" data-k="' + l.key + '" onclick="openTerm(this.dataset.k)">Terminal</button> <a class="btn" href="/tunnel/' + l.key + '/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
+    });
+
+    document.getElementById('mTot').innerText = (onCnt + offCnt);
+    document.getElementById('mSub').innerText = onCnt + ' Online • ' + offCnt + ' Offline';
+    document.getElementById('lTot').innerText = lics.filter(x => x.status === 'active').length;
+    document.getElementById('sTot').innerText = '₱' + salesSum.toFixed(2);
+    document.getElementById('dashRows').innerHTML = dRows.length ? dRows.join('') : '<tr><td colspan="6" style="text-align:center;color:#9ca3af;">No bound machines active</td></tr>';
+    document.getElementById('machRows').innerHTML = mRows.length ? mRows.join('') : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No machines bound yet</td></tr>';
+
+    document.getElementById('licRows').innerHTML = lics.map(l => {
       const isRev = l.status !== 'active';
       const isUsed = !isRev && !!l.boundHw;
       const stHtml = isRev
@@ -169,19 +186,24 @@ function load(){
         : (isUsed
             ? '<span class="badge on">USED • ' + l.boundHw + '</span>'
             : '<span class="badge avail">AVAILABLE</span>');
-      const actBtn = isRev
-        ? '<button class="btn btn-grn" onclick="toggleLic(\''+l.key+'\',\'active\')">Re-Issue</button> <button class="btn btn-red" onclick="if(confirm(\'Delete license?\'))delLic(\''+l.key+'\')">Del</button>'
-        : (isUsed
-            ? '<button class="btn btn-red" onclick="toggleLic(\''+l.key+'\',\'revoked\')">Revoke</button>'
-            : '<button class="btn btn-blu" onclick="navigator.clipboard.writeText(\''+l.key+'\');alert(\'Copied: '+l.key+'\')">Copy</button> <button class="btn btn-red" onclick="if(confirm(\'Delete unused license?\'))delLic(\''+l.key+'\')">Del</button>');
-      return '<tr><td><b>'+l.key+'</b></td><td>'+l.machineName+'</td><td>'+stHtml+'</td><td>'+actBtn+'</td></tr>';
+
+      let actHtml = '';
+      if (isRev) {
+        actHtml = '<button type="button" class="btn btn-grn" data-k="' + l.key + '" onclick="toggleLic(this.dataset.k,\'active\')">Re-Issue</button> <button type="button" class="btn btn-red" data-k="' + l.key + '" onclick="delLic(this.dataset.k)">Del</button>';
+      } else if (isUsed) {
+        actHtml = '<button type="button" class="btn btn-red" data-k="' + l.key + '" onclick="toggleLic(this.dataset.k,\'revoked\')">Revoke</button>';
+      } else {
+        actHtml = '<button type="button" class="btn btn-blu" data-k="' + l.key + '" onclick="copyLic(this.dataset.k)">Copy</button> <button type="button" class="btn btn-red" data-k="' + l.key + '" onclick="delLic(this.dataset.k)">Del</button>';
+      }
+      return '<tr><td><b>' + l.key + '</b></td><td>' + l.machineName + '</td><td>' + stHtml + '</td><td>' + actHtml + '</td></tr>';
     }).join('');
 
-    if(activeLic && d.cmdResults[activeLic]) document.getElementById('cmdOut').innerText=d.cmdResults[activeLic];
-    document.getElementById('fvList').innerText=Object.entries(d.fleetVouchers||{}).filter(v=>!v[1].used).map(v=>v[0]+' (₱'+v[1].peso+')').join(', ')||'No active fleet vouchers';
+    if (activeLic && d.cmdResults[activeLic]) document.getElementById('cmdOut').innerText = d.cmdResults[activeLic];
+    document.getElementById('fvList').innerText = Object.entries(d.fleetVouchers || {}).filter(v => !v[1].used).map(v => v[0] + ' (₱' + v[1].peso + ')').join(', ') || 'No active fleet vouchers';
   });
 }
-load(); setInterval(load, 2500);
+load();
+setInterval(load, 2500);
 </script></body></html>`;
 
 http.createServer(async (req, res) => {
@@ -257,7 +279,11 @@ http.createServer(async (req, res) => {
       db.licenses[b.key].boundHw = null;
       db.licenses[b.key].machineName = (b.status === 'revoked') ? 'Unbound (Revoked)' : 'Available (Unused)';
       saveDb();
-    } else if (b.action === 'delete' && db.licenses[b.key]) { delete db.licenses[b.key]; delete db.machines[b.key]; saveDb(); } else if (b.action === 'create') {
+    } else if (b.action === 'delete' && db.licenses[b.key]) {
+      delete db.licenses[b.key];
+      delete db.machines[b.key];
+      saveDb();
+    } else if (b.action === 'create') {
       const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
       db.licenses[k] = { key: k, status: 'active', boundHw: null, machineName: b.name || 'Available (Unused)', created: Date.now() };
       saveDb();
