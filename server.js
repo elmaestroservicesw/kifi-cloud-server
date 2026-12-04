@@ -57,7 +57,8 @@ function readBody(req) {
 
 const HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KiFi Cloud 2.0 - Fleet & License Manager</title>
+<title>KiFi System</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%2312131a%27/%3E%3Cpath d=%27M14 26a26 26 0 0 1 36 0M21 34a16 16 0 0 1 22 0M28 42a6 6 0 0 1 8 0%27 stroke=%27%23facc15%27 stroke-width=%275%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3Ccircle cx=%2732%27 cy=%2749%27 r=%274%27 fill=%27%23ea580c%27/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#09090b;color:#f4f4f5;font-family:'Segoe UI',system-ui,sans-serif;display:flex;min-height:100vh}
@@ -96,7 +97,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
 </div>
 
 <aside class="side">
-  <div class="logo"><span>KiFi</span> Cloud 2.0</div>
+  <div class="logo"><span>KiFi</span> System</div>
   <button type="button" class="nav act" data-tab="dash">📊 Dashboard</button>
   <button type="button" class="nav" data-tab="machines">🖥️ Machines</button>
   <button type="button" class="nav" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
@@ -510,4 +511,4 @@ http.createServer(async (req, res) => {
 
   res.writeHead(200, { 'Content-Type': 'text/html' });
   res.end(HTML);
-}).listen(PORT, '0.0.0.0', () => console.log('KiFi Cloud 2.0 Protected Server running on port', PORT));
+}).listen(PORT, '0.0.0.0', () => console.log('KiFi System Protected Server running on port', PORT));
