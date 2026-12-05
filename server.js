@@ -190,6 +190,16 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
 
   <div id="machines" class="sec">
     <h1 style="margin-bottom:14px;">Machines &amp; Remote Access</h1>
+    <div class="card" style="border-color:rgba(56,189,248,.3);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div>
+        <div style="font-weight:800;color:#38bdf8;font-size:14px;">🚀 Bulk Fleet OTA Update (Simultaneous Machine Update)</div>
+        <div style="font-size:12px;color:#9ca3af;">Update all of your online machines at once without losing sales, active users, or licenses.</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <select id="fleetOtaSel" style="min-width:190px;"><option value="">No OTA version available</option></select>
+        <button type="button" class="btn btn-grn" id="btnPushMyOta">⚡ Update All My Machines</button>
+      </div>
+    </div>
     <div class="card">
       <table><thead><tr><th>Machine / MAC</th><th>License Key</th><th>Status</th><th>Last Heartbeat</th><th>Remote Actions</th></tr></thead>
       <tbody id="machRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No machines bound yet</td></tr></tbody></table>
@@ -684,7 +694,7 @@ http.createServer(async (req, res) => {
       Object.values(db.licenses || {}).forEach(l => { if (isMaster || l.ownerUser === me.username || l.ownerRadius === me.radiusId) { scopedLicenses[l.key] = l; if (db.machines[l.key]) scopedMachines[l.key] = db.machines[l.key]; } });
       const scopedOrders = (db.orders || []).filter(o => isMaster || o.username === me.username);
       const allUsers = isMaster ? Object.values(db.users).map(u => ({ username: u.username, radiusId: u.radiusId, role: u.role, licCount: Object.values(db.licenses).filter(l => l.ownerRadius === u.radiusId).length })) : [];
-      return json({ me: { username: me.username, role: me.role, radiusId: me.radiusId }, billing: db.billing || {}, otaReleases: isMaster ? (db.otaReleases || []) : [], autoQrphEnabled: !!pmKey, orders: scopedOrders, licenses: scopedLicenses, machines: scopedMachines, allUsers, fleetVouchers: isMaster ? db.fleetVouchers : {}, cmdResults: db.cmdResults });
+      return json({ me: { username: me.username, role: me.role, radiusId: me.radiusId }, billing: db.billing || {}, otaReleases: db.otaReleases || [], autoQrphEnabled: !!pmKey, orders: scopedOrders, licenses: scopedLicenses, machines: scopedMachines, allUsers, fleetVouchers: isMaster ? db.fleetVouchers : {}, cmdResults: db.cmdResults });
     }
 
     if (url === '/api/cloud/buy' && req.method === 'POST') {
