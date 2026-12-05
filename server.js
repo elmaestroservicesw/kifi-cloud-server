@@ -106,11 +106,11 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
 <div class="login-gate" id="cloudLoginGate">
   <div class="login-box">
     <div style="font-size:22px;font-weight:900;color:#fff;margin-bottom:6px;"><span style="background:#ea580c;padding:3px 8px;border-radius:6px;font-size:16px;">KiFi</span> System</div>
-    <p id="authSub" style="font-size:12px;color:#9ca3af;margin-bottom:18px;">Sign in to your Operator or Master Account</p>
-    <input type="email" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Gmail Address (or Master Username)">
+    <div style="height:12px;"></div>
+    <input type="email" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Gmail Address">
     <input type="password" id="cPass" style="width:100%;margin-bottom:14px;" placeholder="Password">
     <button type="button" class="btn" id="btnCloudLogin" style="width:100%;padding:12px;font-size:14px;">SIGN IN</button>
-    <button type="button" class="btn btn-blu" id="btnToggleReg" style="width:100%;padding:10px;font-size:12px;margin-top:8px;background:transparent;border:1px solid #27272a;color:#38bdf8;">New Buyer? Create Operator Account (Get RADIUS ID)</button>
+    <button type="button" class="btn btn-blu" id="btnToggleReg" style="width:100%;padding:10px;font-size:12px;margin-top:8px;background:transparent;border:1px solid #27272a;color:#38bdf8;">Create Account</button>
     <div id="cLoginErr" style="color:#f87171;font-size:12px;margin-top:10px;display:none;"></div>
   </div>
 </div>
@@ -249,9 +249,9 @@ function doLogoutUI() {
 
 document.getElementById('btnToggleReg').onclick = function() {
   isRegMode = !isRegMode;
-  document.getElementById('authSub').innerText = isRegMode ? 'Register using your Gmail to get your RADIUS ID' : 'Sign in with your Gmail or Master Account'; document.getElementById('cUser').placeholder = isRegMode ? 'Enter your Gmail (e.g. name@gmail.com)' : 'Gmail Address (or Master Username)';
+  document.getElementById('cUser').placeholder = isRegMode ? 'Enter your Gmail (e.g. name@gmail.com)' : 'Gmail Address';
   document.getElementById('btnCloudLogin').innerText = isRegMode ? 'CREATE OPERATOR ACCOUNT' : 'SIGN IN';
-  this.innerText = isRegMode ? 'Already have an account? Back to Sign In' : 'New Buyer? Create Operator Account (Get RADIUS ID)';
+  this.innerText = isRegMode ? 'Back to Sign In' : 'Create Account';
   document.getElementById('cLoginErr').style.display = 'none';
 };
 
