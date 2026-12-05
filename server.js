@@ -159,7 +159,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <button type="button" class="nav" data-tab="machines">🖥️ Machines</button>
   <button type="button" class="nav" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
   <button type="button" class="nav" data-tab="buy">🛒 Buy License</button>
-  <button type="button" class="nav master-only" data-tab="billing" style="display:none;">💳 Payments &amp; MariBank</button>
+  <button type="button" class="nav master-only" data-tab="billing" style="display:none;">💳 Payments &amp; MariBank <span id="pendBadge" style="display:none;background:#ef4444;color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;margin-left:4px;font-weight:900;">0</span></button>
   <button type="button" class="nav master-only" data-tab="operators" style="display:none;">👥 Operators &amp; RADIUS IDs</button>
   <button type="button" class="nav master-only" data-tab="vouchers" style="display:none;">🎟️ Fleet Vouchers</button>
   <button type="button" class="nav" data-tab="account">⚙️ Account &amp; Security</button>
@@ -170,7 +170,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   </div>
 </aside>
 
-<main class="main">
+<main class="main"><div id="masterPayBanner" style="display:none;background:linear-gradient(90deg,#422006,#181922);border:1px solid #facc15;border-radius:14px;padding:14px 18px;margin-bottom:16px;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><div><div style="color:#facc15;font-weight:900;font-size:14px;">🔔 New License Payment Request!</div><div id="masterPayText" style="font-size:12px;color:#e4e4e7;margin-top:2px;"></div></div><div style="display:flex;gap:8px;"><button type="button" class="btn btn-grn" id="btnBannerApprove">✅ Confirm &amp; Issue License</button><button type="button" class="btn btn-blu" id="btnBannerView">View Details</button></div></div><div id="masterPayBanner" style="display:none;background:linear-gradient(90deg,#422006,#181922);border:1px solid #facc15;border-radius:14px;padding:14px 18px;margin-bottom:16px;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><div><div style="color:#facc15;font-weight:900;font-size:14px;">🔔 New License Payment Request!</div><div id="masterPayText" style="font-size:12px;color:#e4e4e7;margin-top:2px;"></div></div><div style="display:flex;gap:8px;"><button type="button" class="btn btn-grn" id="btnBannerApprove">✅ Confirm &amp; Issue License</button><button type="button" class="btn btn-blu" id="btnBannerView">View Details</button></div></div>
   <div id="dash" class="sec act">
     <h1 style="margin-bottom:14px;">Dashboard</h1>
     <div class="grid3">
@@ -250,7 +250,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
           <div>Bank: <b id="mbBankName">MariBank (SeaBank PH)</b></div>
           <div>Account Name: <b id="mbAcctName">Resty John Carl Briola</b></div>
           <div>Account No.: <b id="mbAcctNo" style="color:#facc15;font-family:monospace;font-size:14px;">17231845719</b> <button type="button" class="btn btn-blu" id="btnCopyAcct" style="padding:2px 7px;font-size:10px;margin-left:6px;">Copy</button></div>
-          <div id="mbQrWrap" style="margin-top:10px;text-align:center;display:none;"><img id="mbQrImg" src="" style="max-width:180px;border-radius:10px;border:2px solid #facc15;"></div>
+          <div id="mbQrWrap" style="margin-top:12px;text-align:center;display:none;background:#fff;padding:10px;border-radius:12px;width:fit-content;margin-left:auto;margin-right:auto;"><img id="mbQrImg" src="" style="width:200px;max-width:100%;display:block;border-radius:8px;"><div style="color:#09090b;font-size:11px;font-weight:800;margin-top:4px;">Scan via MariBank / InstaPay QR</div></div>
         </div>
         <label class="lbl" style="display:block;margin-bottom:5px;">MariBank Reference Number</label>
         <div style="display:flex;gap:8px;"><input id="buyRefNo" style="flex:1;font-family:monospace;" placeholder="Enter MariBank Ref No."><button type="button" class="btn" id="btnSubmitManualPay">Submit</button></div>
@@ -495,6 +495,22 @@ document.getElementById('cfgQrFile').onchange = function(e) {
       document.getElementById('cfgQrUrl').value = dataUrl;
       document.getElementById('cfgQrPreview').src = dataUrl;
       document.getElementById('cfgQrPreviewWrap').style.display = 'block';
+      apiPost('/api/cloud/billing', {
+        action: 'config',
+        pricePhp: +document.getElementById('cfgPrice').value || 500,
+        bankName: document.getElementById('cfgBank').value.trim(),
+        acctName: document.getElementById('cfgAcctName').value.trim(),
+        acctNo: document.getElementById('cfgAcctNo').value.trim(),
+        qrImageUrl: dataUrl
+      }).then(() => load());
+      apiPost('/api/cloud/billing', {
+        action: 'config',
+        pricePhp: +document.getElementById('cfgPrice').value || 500,
+        bankName: document.getElementById('cfgBank').value.trim(),
+        acctName: document.getElementById('cfgAcctName').value.trim(),
+        acctNo: document.getElementById('cfgAcctNo').value.trim(),
+        qrImageUrl: dataUrl
+      }).then(() => load());
     };
     img.src = ev.target.result;
   };
@@ -689,9 +705,37 @@ function load(){
       return '<tr><td><b>' + (o.refNo || o.id) + '</b></td><td>' + o.qty + '</td><td>₱' + o.amount + '</td><td><span class="badge ' + cls + '">' + o.status.toUpperCase() + '</span></td><td style="font-family:monospace;color:#4ade80;">' + info + '</td></tr>';
     }).join('') : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr>';
     if (isMaster) {
+      const pendList = ords.filter(o => o.status === 'pending');
+      const badgeEl = document.getElementById('pendBadge');
+      const bannerEl = document.getElementById('masterPayBanner');
+      if (pendList.length > 0) {
+        badgeEl.style.display = 'inline-block';
+        badgeEl.innerText = pendList.length;
+        const latest = pendList[0];
+        bannerEl.style.display = 'flex';
+        document.getElementById('masterPayText').innerHTML = '<b>' + latest.username + '</b> (' + latest.radiusId + ') paid <b>₱' + latest.amount + '</b> for <b>' + latest.qty + ' License(s)</b> • Ref: <b style="color:#4ade80;">' + (latest.refNo || latest.id) + '</b>';
+        document.getElementById('btnBannerApprove').onclick = function() {
+          apiPost('/api/cloud/billing', { action: 'approve', orderId: latest.id }).then(() => { alert('Confirmed! License issued to ' + latest.username); load(); });
+        };
+        document.getElementById('btnBannerView').onclick = function() {
+          document.querySelector('.nav[data-tab="billing"]').click();
+        };
+        if (window._lastPendCnt !== undefined && pendList.length > window._lastPendCnt) {
+          try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = 880;
+            osc.connect(ctx.destination); osc.start(); setTimeout(() => osc.stop(), 180);
+          } catch(e) {}
+        }
+      } else {
+        badgeEl.style.display = 'none';
+        bannerEl.style.display = 'none';
+      }
+      window._lastPendCnt = pendList.length;
+
       document.getElementById('allOrderRows').innerHTML = ords.length ? ords.map(o => {
         const cls = o.status === 'approved' ? 'on' : (o.status === 'rejected' ? 'off' : 'avail');
-        const act = o.status === 'pending' ? '<button type="button" class="btn btn-grn" data-act="approve_ord" data-k="' + o.id + '">Approve</button> <button type="button" class="btn btn-red" data-act="reject_ord" data-k="' + o.id + '">Reject</button>' : ((o.issuedKeys || []).join(', ') || 'Done');
+        const act = o.status === 'pending' ? '<button type="button" class="btn btn-grn" data-act="approve_ord" data-k="' + o.id + '">✅ Confirm &amp; Issue License</button> <button type="button" class="btn btn-red" data-act="reject_ord" data-k="' + o.id + '">Reject</button>' : ((o.issuedKeys || []).join(', ') || 'Done');
         return '<tr><td><b>' + o.username + '</b><br><small style="color:#facc15;">' + o.radiusId + '</small></td><td><b>' + (o.refNo || o.id) + '</b></td><td>' + o.qty + ' (₱' + o.amount + ')</td><td><span class="badge ' + cls + '">' + o.status.toUpperCase() + '</span></td><td>' + act + '</td></tr>';
       }).join('') : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr>';
     }
