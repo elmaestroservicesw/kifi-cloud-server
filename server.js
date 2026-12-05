@@ -617,6 +617,14 @@ http.createServer(async (req, res) => {
   const json = (o, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
   const pmKey = (process.env.PAYMONGO_SECRET_KEY || '').trim();
 
+  if (url === '/api/v1/ota-latest') {
+    const latest = (db.otaReleases || [])[0] || null;
+    if (!latest) return json({ ok: true, available: false });
+    const host = req.headers.host || ('kifisystem' + '.onrender.com');
+    const fullUrl = latest.url.startsWith('http') ? latest.url : ('https://' + host + latest.url);
+    return json({ ok: true, available: true, id: latest.id, version: latest.version, notes: latest.notes, filename: latest.filename, url: fullUrl, created: latest.created });
+  }
+
   if (url === '/api/v1/heartbeat' && req.method === 'POST') {
     const b = await readBody(req); const key = (b.licenseKey || '').trim().toUpperCase(); const hwId = (b.deviceId || 'UNKNOWN-HW').trim().toUpperCase();
     if (!key || !db.licenses[key]) return json({ valid: false, status: 'invalid', error: 'License is invalid' });
