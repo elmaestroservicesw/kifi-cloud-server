@@ -6,11 +6,12 @@ const PORT = process.env.PORT || 3000;
 const DB_FILE = './cloud_db.json';
 
 let db = {
-  adminUser: 'admin',
-  adminPass: 'admin123',
+  users: {
+    'admin': { username: 'admin', password: 'admin123', role: 'superadmin', radiusId: 'RAD-MASTER01', created: Date.now() }
+  },
   licenses: {
-    'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
-    'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() }
+    'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', ownerUser: 'admin', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
+    'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', ownerUser: 'admin', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() }
   },
   machines: {},
   fleetVouchers: {},
@@ -24,13 +25,22 @@ if (fs.existsSync(DB_FILE)) {
   try {
     const saved = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
     db = Object.assign(db, saved);
+    if (!db.users) {
+      db.users = {
+        'admin': { username: saved.adminUser || 'admin', password: saved.adminPass || 'admin123', role: 'superadmin', radiusId: 'RAD-MASTER01', created: Date.now() }
+      };
+    }
+    Object.values(db.licenses || {}).forEach(l => {
+      if (!l.ownerUser) { l.ownerUser = 'admin'; l.ownerRadius = 'RAD-MASTER01'; }
+    });
   } catch (e) {}
 }
 function saveDb() {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
 }
 
-const activeTokens = new Set();
+// token -> username
+const sessions = new Map();
 
 function parseCookies(req) {
   const out = {};
@@ -41,10 +51,13 @@ function parseCookies(req) {
   return out;
 }
 
-function isAuthed(req) {
+function getSessionUser(req) {
   const hdr = req.headers['x-cloud-token'] || '';
   const ck = parseCookies(req).kifi_cloud_tok || '';
-  return (hdr && activeTokens.has(hdr)) || (ck && activeTokens.has(ck));
+  const tok = hdr || ck;
+  if (!tok || !sessions.has(tok)) return null;
+  const uname = sessions.get(tok);
+  return db.users[uname] || null;
 }
 
 function readBody(req) {
@@ -55,25 +68,28 @@ function readBody(req) {
   });
 }
 
+const FAVICON = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%2312131a%27/%3E%3Cpath d=%27M14 26a26 26 0 0 1 36 0M21 34a16 16 0 0 1 22 0M28 42a6 6 0 0 1 8 0%27 stroke=%27%23facc15%27 stroke-width=%275%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3Ccircle cx=%2732%27 cy=%2749%27 r=%274%27 fill=%27%23ea580c%27/%3E%3C/svg%3E">`;
+
 const HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KiFi System</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%2312131a%27/%3E%3Cpath d=%27M14 26a26 26 0 0 1 36 0M21 34a16 16 0 0 1 22 0M28 42a6 6 0 0 1 8 0%27 stroke=%27%23facc15%27 stroke-width=%275%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3Ccircle cx=%2732%27 cy=%2749%27 r=%274%27 fill=%27%23ea580c%27/%3E%3C/svg%3E">
+${FAVICON}
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#09090b;color:#f4f4f5;font-family:'Segoe UI',system-ui,sans-serif;display:flex;min-height:100vh}
-.side{width:235px;background:#111217;border-right:1px solid rgba(255,255,255,.08);padding:18px 14px;display:flex;flex-direction:column;gap:6px}
-.logo{font-size:19px;font-weight:900;color:#fff;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.side{width:245px;background:#111217;border-right:1px solid rgba(255,255,255,.08);padding:18px 14px;display:flex;flex-direction:column;gap:6px}
+.logo{font-size:19px;font-weight:900;color:#fff;margin-bottom:8px;display:flex;align-items:center;gap:8px}
 .logo span{background:#ea580c;padding:3px 8px;border-radius:6px;font-size:14px}
+.rad-pill{background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.3);border-radius:10px;padding:9px 11px;margin-bottom:10px;font-size:11px;display:flex;justify-content:space-between;align-items:center}
 .nav{background:transparent;color:#a1a1aa;border:none;text-align:left;padding:11px 12px;border-radius:9px;font-weight:700;font-size:13px;cursor:pointer}
 .nav.act,.nav:hover{background:rgba(234,88,12,.16);color:#fb923c}
-.main{flex:1;padding:24px;max-width:1150px}
+.main{flex:1;padding:24px;max-width:1180px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:16px 0}
 .card{background:#12131a;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px;margin-bottom:14px}
 .lbl{font-size:12px;color:#9ca3af}
 .val{font-size:26px;font-weight:900;margin-top:6px}
-.btn{background:#ea580c;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-block}
-.btn-grn{background:#16a34a}.btn-red{background:#dc2626}.btn-blu{background:#0284c7}
+.btn{background:#ea580c;color:#fff;border:none;padding:8px 13px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;display:inline-block}
+.btn-grn{background:#16a34a}.btn-red{background:#dc2626}.btn-blu{background:#0284c7}.btn-gld{background:#eab308;color:#09090b}
 .badge{padding:4px 10px;border-radius:99px;font-size:11px;font-weight:800;display:inline-block}
 .on{background:rgba(34,197,94,.2);color:#4ade80}.off{background:rgba(239,68,68,.2);color:#f87171}.avail{background:rgba(56,189,248,.2);color:#38bdf8}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
@@ -81,29 +97,56 @@ th,td{padding:11px 8px;border-bottom:1px solid rgba(255,255,255,.07);text-align:
 input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 11px;border-radius:8px;font-size:13px}
 .sec{display:none}.sec.act{display:block}
 .login-gate{position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at top,#27150c,#09090b 80%);display:flex;justify-content:center;align-items:center;padding:18px}
-.login-box{background:#12131a;border:2px solid #ea580c;border-radius:20px;padding:28px;width:100%;max-width:370px;text-align:center;box-shadow:0 0 35px rgba(234,88,12,.25)}
+.login-box{background:#12131a;border:2px solid #ea580c;border-radius:20px;padding:28px;width:100%;max-width:380px;text-align:center;box-shadow:0 0 35px rgba(234,88,12,.25)}
+.modal-bg{display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.75);justify-content:center;align-items:center;padding:18px}
+.modal-card{background:#12131a;border:1px solid #facc15;border-radius:16px;padding:22px;width:100%;max-width:380px}
 </style></head><body>
 
-<!-- LOGIN GATE -->
+<!-- LOGIN / REGISTER GATE -->
 <div class="login-gate" id="cloudLoginGate">
   <div class="login-box">
-    <div style="font-size:22px;font-weight:900;color:#fff;margin-bottom:6px;"><span style="background:#ea580c;padding:3px 8px;border-radius:6px;font-size:16px;">KiFi</span> Cloud 2.0</div>
-    <p style="font-size:12px;color:#9ca3af;margin-bottom:18px;">Authorized Administrator Access Only</p>
-    <input type="text" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Username" value="admin">
+    <div style="font-size:22px;font-weight:900;color:#fff;margin-bottom:6px;"><span style="background:#ea580c;padding:3px 8px;border-radius:6px;font-size:16px;">KiFi</span> System</div>
+    <p id="authSub" style="font-size:12px;color:#9ca3af;margin-bottom:18px;">Sign in to your Operator or Master Account</p>
+    <input type="text" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Username">
     <input type="password" id="cPass" style="width:100%;margin-bottom:14px;" placeholder="Password">
-    <button type="button" class="btn" id="btnCloudLogin" style="width:100%;padding:12px;font-size:14px;">SIGN IN TO CLOUD</button>
-    <div id="cLoginErr" style="color:#f87171;font-size:12px;margin-top:10px;display:none;">Invalid username or password!</div>
+    <button type="button" class="btn" id="btnCloudLogin" style="width:100%;padding:12px;font-size:14px;">SIGN IN</button>
+    <button type="button" class="btn btn-blu" id="btnToggleReg" style="width:100%;padding:10px;font-size:12px;margin-top:8px;background:transparent;border:1px solid #27272a;color:#38bdf8;">New Buyer? Create Operator Account (Get RADIUS ID)</button>
+    <div id="cLoginErr" style="color:#f87171;font-size:12px;margin-top:10px;display:none;"></div>
+  </div>
+</div>
+
+<!-- TRANSFER LICENSE MODAL (MASTER ADMIN ONLY) -->
+<div class="modal-bg" id="transferModal">
+  <div class="modal-card">
+    <h3 style="color:#facc15;margin-bottom:6px;">📤 Transfer License via RADIUS ID</h3>
+    <p style="font-size:12px;color:#9ca3af;margin-bottom:12px;">Enter the buyer's RADIUS ID (e.g. RAD-XXXXXX) to assign license <b id="xferKeyLbl" style="color:#fff;"></b>:</p>
+    <input type="text" id="xferRadiusInp" style="width:100%;margin-bottom:12px;text-transform:uppercase;font-family:monospace;font-weight:800;" placeholder="RAD-XXXXXX">
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn btn-grn" id="btnConfirmXfer" style="flex:1;">Confirm Transfer</button>
+      <button type="button" class="btn btn-red" id="btnCancelXfer">Cancel</button>
+    </div>
   </div>
 </div>
 
 <aside class="side">
   <div class="logo"><span>KiFi</span> System</div>
+  <div class="rad-pill">
+    <div>
+      <div style="color:#9ca3af;font-size:10px;">YOUR RADIUS ID</div>
+      <div id="myRadiusId" style="color:#facc15;font-weight:900;font-family:monospace;font-size:13px;">RAD-000000</div>
+    </div>
+    <button type="button" class="btn btn-gld" id="btnCopyRad" style="padding:4px 8px;font-size:10px;">Copy</button>
+  </div>
+
   <button type="button" class="nav act" data-tab="dash">📊 Dashboard</button>
   <button type="button" class="nav" data-tab="machines">🖥️ Machines</button>
   <button type="button" class="nav" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
-  <button type="button" class="nav" data-tab="vouchers">🎟️ Fleet Vouchers</button>
+  <button type="button" class="nav master-only" data-tab="operators" style="display:none;">👥 Operators &amp; RADIUS IDs</button>
+  <button type="button" class="nav master-only" data-tab="vouchers" style="display:none;">🎟️ Fleet Vouchers</button>
   <button type="button" class="nav" data-tab="account">⚙️ Account &amp; Security</button>
+
   <div style="margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);">
+    <div id="loggedUserLbl" style="font-size:11px;color:#9ca3af;margin-bottom:8px;text-align:center;">Logged in as: admin</div>
     <button type="button" class="btn btn-red" id="btnCloudLogout" style="width:100%;">🚪 Logout</button>
   </div>
 </aside>
@@ -112,9 +155,9 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <div id="dash" class="sec act">
     <h1 style="margin-bottom:14px;">Dashboard</h1>
     <div class="grid3">
-      <div class="card"><div class="lbl">Bound Machines</div><div class="val" id="mTot">0</div><div class="lbl" id="mSub" style="margin-top:4px;">0 Online • 0 Offline</div></div>
-      <div class="card"><div class="lbl">Active / Available Licenses</div><div class="val" style="color:#4ade80;" id="lTot">0</div></div>
-      <div class="card"><div class="lbl">Centralized Today Sales</div><div class="val" style="color:#facc15;" id="sTot">₱0.00</div></div>
+      <div class="card"><div class="lbl">My Bound Machines</div><div class="val" id="mTot">0</div><div class="lbl" id="mSub" style="margin-top:4px;">0 Online • 0 Offline</div></div>
+      <div class="card"><div class="lbl">My Active / Available Licenses</div><div class="val" style="color:#4ade80;" id="lTot">0</div></div>
+      <div class="card"><div class="lbl">Today Sales</div><div class="val" style="color:#facc15;" id="sTot">₱0.00</div></div>
     </div>
     <div class="card">
       <h3 style="margin-bottom:10px;">Live Bound Machine Fleet</h3>
@@ -138,14 +181,23 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
 
   <div id="licenses" class="sec">
     <h1 style="margin-bottom:14px;">WiFi Licenses (Strict 1-to-1 Machine Lock)</h1>
-    <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;">
+    <!-- Generate License Bar: Visible ONLY to Master Admin -->
+    <div class="card master-only" id="genLicCard" style="display:none;gap:8px;flex-wrap:wrap;">
       <input id="newLicName" placeholder="Label (e.g. Vendo Unit 3)">
       <input id="newLicKey" placeholder="Custom Key (Optional)">
       <button type="button" class="btn btn-grn" id="btnAddLic">+ Generate License</button>
     </div>
     <div class="card">
-      <table><thead><tr><th>License Key</th><th>Assigned Unit</th><th>Status</th><th>Actions</th></tr></thead>
+      <table><thead><tr><th>License Key</th><th>Owner / RADIUS ID</th><th>Assigned Unit</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody id="licRows"></tbody></table>
+    </div>
+  </div>
+
+  <div id="operators" class="sec">
+    <h1 style="margin-bottom:14px;">Registered Operators &amp; RADIUS IDs</h1>
+    <div class="card">
+      <table><thead><tr><th>Username</th><th>RADIUS ID</th><th>Role</th><th>Owned Licenses</th></tr></thead>
+      <tbody id="opRows"></tbody></table>
     </div>
   </div>
 
@@ -160,17 +212,20 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   </div>
 
   <div id="account" class="sec">
-    <h1 style="margin-bottom:14px;">Cloud Account &amp; Password</h1>
+    <h1 style="margin-bottom:14px;">Account &amp; Password</h1>
     <div class="card" style="max-width:440px;">
-      <div style="margin-bottom:12px;"><label class="lbl" style="display:block;margin-bottom:5px;">New Admin Username</label><input id="updUser" style="width:100%;" placeholder="admin"></div>
-      <div style="margin-bottom:14px;"><label class="lbl" style="display:block;margin-bottom:5px;">New Admin Password</label><input type="password" id="updPass" style="width:100%;" placeholder="Enter new password"></div>
-      <button type="button" class="btn btn-grn" id="btnSaveAcct">Update Cloud Credentials</button>
+      <div style="margin-bottom:12px;"><label class="lbl" style="display:block;margin-bottom:5px;">Your RADIUS ID (Share with Master Admin to receive licenses)</label><input id="acctRadBox" readonly style="width:100%;color:#facc15;font-family:monospace;font-weight:800;"></div>
+      <div style="margin-bottom:14px;"><label class="lbl" style="display:block;margin-bottom:5px;">New Password</label><input type="password" id="updPass" style="width:100%;" placeholder="Enter new password"></div>
+      <button type="button" class="btn btn-grn" id="btnSaveAcct">Update Password</button>
     </div>
   </div>
 </main>
 
 <script>
 let activeLic = '';
+let xferTargetKey = '';
+let isRegMode = false;
+let currentRole = 'operator';
 let cloudToken = sessionStorage.getItem('kifi_cloud_token') || '';
 
 function apiPost(url, data) {
@@ -192,10 +247,19 @@ function doLogoutUI() {
   document.getElementById('cloudLoginGate').style.display = 'flex';
 }
 
-function submitCloudLogin() {
+document.getElementById('btnToggleReg').onclick = function() {
+  isRegMode = !isRegMode;
+  document.getElementById('authSub').innerText = isRegMode ? 'Register a new Operator account & generate your RADIUS ID' : 'Sign in to your Operator or Master Account';
+  document.getElementById('btnCloudLogin').innerText = isRegMode ? 'CREATE OPERATOR ACCOUNT' : 'SIGN IN';
+  this.innerText = isRegMode ? 'Already have an account? Back to Sign In' : 'New Buyer? Create Operator Account (Get RADIUS ID)';
+  document.getElementById('cLoginErr').style.display = 'none';
+};
+
+function submitAuth() {
   const username = document.getElementById('cUser').value.trim();
   const password = document.getElementById('cPass').value;
-  fetch('/api/cloud/login', {
+  const endpoint = isRegMode ? '/api/cloud/register' : '/api/cloud/login';
+  fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password })
@@ -206,27 +270,49 @@ function submitCloudLogin() {
       document.cookie = 'kifi_cloud_tok=' + cloudToken + '; path=/; SameSite=Lax';
       document.getElementById('cloudLoginGate').style.display = 'none';
       document.getElementById('cLoginErr').style.display = 'none';
+      if (d.radiusId && isRegMode) alert('Account Created! Your RADIUS ID is: ' + d.radiusId);
       load();
     } else {
-      document.getElementById('cLoginErr').style.display = 'block';
+      const errEl = document.getElementById('cLoginErr');
+      errEl.innerText = d.error || 'Invalid username or password!';
+      errEl.style.display = 'block';
     }
   });
 }
 
-document.getElementById('btnCloudLogin').onclick = submitCloudLogin;
-document.getElementById('cPass').onkeydown = function(e) { if (e.key === 'Enter') submitCloudLogin(); };
+document.getElementById('btnCloudLogin').onclick = submitAuth;
+document.getElementById('cPass').onkeydown = function(e) { if (e.key === 'Enter') submitAuth(); };
 document.getElementById('btnCloudLogout').onclick = function() {
   apiPost('/api/cloud/logout', {}).catch(() => {});
   doLogoutUI();
 };
 
+document.getElementById('btnCopyRad').onclick = function() {
+  const r = document.getElementById('myRadiusId').innerText;
+  navigator.clipboard.writeText(r);
+  alert('Copied your RADIUS ID: ' + r);
+};
+
 document.getElementById('btnSaveAcct').onclick = function() {
-  const newUser = document.getElementById('updUser').value.trim();
   const newPass = document.getElementById('updPass').value;
   if (!newPass) return alert('Enter a new password!');
-  apiPost('/api/cloud/account', { newUser, newPass }).then(() => {
+  apiPost('/api/cloud/account', { newPass }).then(() => {
     document.getElementById('updPass').value = '';
-    alert('Cloud Username & Password Updated!');
+    alert('Password Updated!');
+  });
+};
+
+document.getElementById('btnCancelXfer').onclick = function() {
+  document.getElementById('transferModal').style.display = 'none';
+};
+document.getElementById('btnConfirmXfer').onclick = function() {
+  const targetRadius = document.getElementById('xferRadiusInp').value.trim().toUpperCase();
+  if (!targetRadius) return alert('Enter target RADIUS ID!');
+  apiPost('/api/cloud/license', { action: 'transfer', key: xferTargetKey, targetRadius }).then(res => {
+    if (!res.ok) return alert(res.error || 'RADIUS ID not found!');
+    document.getElementById('transferModal').style.display = 'none';
+    alert('License ' + xferTargetKey + ' transferred to ' + targetRadius + '!');
+    load();
   });
 };
 
@@ -256,6 +342,11 @@ document.addEventListener('click', function(e) {
   } else if (act === 'copy') {
     navigator.clipboard.writeText(key);
     alert('Copied License Key: ' + key);
+  } else if (act === 'xfer') {
+    xferTargetKey = key;
+    document.getElementById('xferKeyLbl').innerText = key;
+    document.getElementById('xferRadiusInp').value = '';
+    document.getElementById('transferModal').style.display = 'flex';
   } else if (act === 'term') {
     activeLic = key;
     document.getElementById('termBox').style.display = 'block';
@@ -288,6 +379,19 @@ function load(){
     return r.json();
   }).then(d => {
     document.getElementById('cloudLoginGate').style.display = 'none';
+    const me = d.me || {};
+    currentRole = me.role || 'operator';
+    const isMaster = (currentRole === 'superadmin');
+
+    document.getElementById('myRadiusId').innerText = me.radiusId || 'RAD-000000';
+    document.getElementById('acctRadBox').value = me.radiusId || 'RAD-000000';
+    document.getElementById('loggedUserLbl').innerText = (isMaster ? '👑 Master: ' : '👤 Operator: ') + (me.username || '');
+
+    // Show/hide Master-Only features (Generate License, Operators tab, Fleet Vouchers tab)
+    document.querySelectorAll('.master-only').forEach(el => {
+      el.style.display = isMaster ? (el.id === 'genLicCard' ? 'flex' : 'block') : 'none';
+    });
+
     const now = Date.now();
     const lics = Object.values(d.licenses || {});
     let onCnt = 0, offCnt = 0, salesSum = 0;
@@ -320,14 +424,25 @@ function load(){
 
       let actHtml = '';
       if (isRev) {
-        actHtml = '<button type="button" class="btn btn-grn" data-act="reissue" data-k="' + l.key + '">Re-Issue</button> <button type="button" class="btn btn-red" data-act="delete" data-k="' + l.key + '">Del</button>';
+        actHtml = '<button type="button" class="btn btn-grn" data-act="reissue" data-k="' + l.key + '">Re-Issue</button>';
+        if (isMaster) actHtml += ' <button type="button" class="btn btn-red" data-act="delete" data-k="' + l.key + '">Del</button>';
       } else if (isUsed) {
         actHtml = '<button type="button" class="btn btn-red" data-act="revoke" data-k="' + l.key + '">Revoke</button>';
       } else {
-        actHtml = '<button type="button" class="btn btn-blu" data-act="copy" data-k="' + l.key + '">Copy</button> <button type="button" class="btn btn-red" data-act="delete" data-k="' + l.key + '">Del</button>';
+        actHtml = '<button type="button" class="btn btn-blu" data-act="copy" data-k="' + l.key + '">Copy</button>';
+        if (isMaster) {
+          actHtml += ' <button type="button" class="btn btn-gld" data-act="xfer" data-k="' + l.key + '">Transfer</button>';
+          actHtml += ' <button type="button" class="btn btn-red" data-act="delete" data-k="' + l.key + '">Del</button>';
+        }
       }
-      return '<tr><td><b>' + l.key + '</b></td><td>' + l.machineName + '</td><td>' + stHtml + '</td><td>' + actHtml + '</td></tr>';
+      return '<tr><td><b>' + l.key + '</b></td><td style="font-family:monospace;color:#facc15;">' + (l.ownerRadius || 'RAD-MASTER01') + '</td><td>' + l.machineName + '</td><td>' + stHtml + '</td><td>' + actHtml + '</td></tr>';
     }).join('');
+
+    if (isMaster && d.allUsers) {
+      document.getElementById('opRows').innerHTML = d.allUsers.map(u =>
+        '<tr><td><b>' + u.username + '</b></td><td style="font-family:monospace;color:#facc15;font-weight:800;">' + u.radiusId + '</td><td>' + u.role.toUpperCase() + '</td><td>' + u.licCount + '</td></tr>'
+      ).join('');
+    }
 
     if (activeLic && d.cmdResults[activeLic]) document.getElementById('cmdOut').innerText = d.cmdResults[activeLic];
     document.getElementById('fvList').innerText = Object.entries(d.fleetVouchers || {}).filter(v => !v[1].used).map(v => v[0] + ' (₱' + v[1].peso + ')').join(', ') || 'No active fleet vouchers';
@@ -405,68 +520,137 @@ http.createServer(async (req, res) => {
     });
   }
 
-  // 2. Cloud Login / Logout
+  // 2. Register Operator (Generates unique RADIUS ID) & Login
+  if (url === '/api/cloud/register' && req.method === 'POST') {
+    const b = await readBody(req);
+    const uname = (b.username || '').trim().toLowerCase();
+    const pw = String(b.password || '');
+    if (!uname || uname.length < 3 || !pw || pw.length < 4) {
+      return json({ ok: false, error: 'Username (min 3) & password (min 4) required' }, 400);
+    }
+    if (db.users[uname]) {
+      return json({ ok: false, error: 'Username already exists!' }, 400);
+    }
+    const radiusId = 'RAD-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    db.users[uname] = { username: uname, password: pw, role: 'operator', radiusId, created: Date.now() };
+    saveDb();
+    const tok = crypto.randomBytes(16).toString('hex');
+    sessions.set(tok, uname);
+    return json({ ok: true, token: tok, radiusId });
+  }
+
   if (url === '/api/cloud/login' && req.method === 'POST') {
     const b = await readBody(req);
-    if (b.username === (db.adminUser || 'admin') && b.password === (db.adminPass || 'admin123')) {
+    const uname = (b.username || '').trim().toLowerCase();
+    const u = db.users[uname];
+    if (u && u.password === String(b.password || '')) {
       const tok = crypto.randomBytes(16).toString('hex');
-      activeTokens.add(tok);
-      return json({ ok: true, token: tok });
+      sessions.set(tok, uname);
+      return json({ ok: true, token: tok, radiusId: u.radiusId });
     }
-    return json({ ok: false }, 401);
+    return json({ ok: false, error: 'Invalid username or password!' }, 401);
   }
 
   if (url === '/api/cloud/logout' && req.method === 'POST') {
     const hdr = req.headers['x-cloud-token'] || '';
-    if (hdr) activeTokens.delete(hdr);
+    if (hdr) sessions.delete(hdr);
     return json({ ok: true });
   }
 
-  // 3. Protected Cloud APIs
+  // 3. Role-Scoped Protected Cloud APIs
   if (url.startsWith('/api/cloud/')) {
-    if (!isAuthed(req)) return json({ ok: false, error: 'Unauthorized' }, 401);
+    const me = getSessionUser(req);
+    if (!me) return json({ ok: false, error: 'Unauthorized' }, 401);
+    const isMaster = (me.role === 'superadmin');
 
     if (url === '/api/cloud/state') {
-      const safeCopy = Object.assign({}, db);
-      delete safeCopy.adminPass;
-      return json(safeCopy);
+      const scopedLicenses = {};
+      const scopedMachines = {};
+      Object.values(db.licenses || {}).forEach(l => {
+        if (isMaster || l.ownerUser === me.username || l.ownerRadius === me.radiusId) {
+          scopedLicenses[l.key] = l;
+          if (db.machines[l.key]) scopedMachines[l.key] = db.machines[l.key];
+        }
+      });
+      const allUsers = isMaster ? Object.values(db.users).map(u => ({
+        username: u.username,
+        radiusId: u.radiusId,
+        role: u.role,
+        licCount: Object.values(db.licenses).filter(l => l.ownerRadius === u.radiusId).length
+      })) : [];
+
+      return json({
+        me: { username: me.username, role: me.role, radiusId: me.radiusId },
+        licenses: scopedLicenses,
+        machines: scopedMachines,
+        allUsers,
+        fleetVouchers: isMaster ? db.fleetVouchers : {},
+        cmdResults: db.cmdResults
+      });
     }
 
     if (url === '/api/cloud/account' && req.method === 'POST') {
       const b = await readBody(req);
-      if (b.newUser) db.adminUser = b.newUser;
-      if (b.newPass) db.adminPass = b.newPass;
+      if (b.newPass) db.users[me.username].password = String(b.newPass);
       saveDb();
       return json({ ok: true });
     }
 
     if (url === '/api/cloud/license' && req.method === 'POST') {
       const b = await readBody(req);
-      if (b.action === 'status' && db.licenses[b.key]) {
-        db.licenses[b.key].status = b.status;
-        delete db.machines[b.key];
-        db.licenses[b.key].boundHw = null;
-        db.licenses[b.key].machineName = (b.status === 'revoked') ? 'Unbound (Revoked)' : 'Available (Unused)';
+      const lic = db.licenses[b.key];
+
+      // Only Master Admin can create, delete, or transfer licenses
+      if (b.action === 'create') {
+        if (!isMaster) return json({ ok: false, error: 'Master Admin only' }, 403);
+        const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
+        db.licenses[k] = { key: k, ownerUser: me.username, ownerRadius: me.radiusId, status: 'active', boundHw: null, machineName: b.name || 'Available (Unused)', created: Date.now() };
         saveDb();
-      } else if (b.action === 'delete' && db.licenses[b.key]) {
+        return json({ ok: true });
+      }
+
+      if (b.action === 'transfer' && lic) {
+        if (!isMaster) return json({ ok: false, error: 'Master Admin only' }, 403);
+        const targetRad = (b.targetRadius || '').trim().toUpperCase();
+        const targetUser = Object.values(db.users).find(u => u.radiusId === targetRad);
+        if (!targetUser) return json({ ok: false, error: 'RADIUS ID not found! Ask buyer to register first.' });
+        lic.ownerUser = targetUser.username;
+        lic.ownerRadius = targetUser.radiusId;
+        saveDb();
+        return json({ ok: true });
+      }
+
+      if (b.action === 'delete' && lic) {
+        if (!isMaster) return json({ ok: false, error: 'Master Admin only' }, 403);
         delete db.licenses[b.key];
         delete db.machines[b.key];
         saveDb();
-      } else if (b.action === 'create') {
-        const k = (b.key || ('KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase())).toUpperCase();
-        db.licenses[k] = { key: k, status: 'active', boundHw: null, machineName: b.name || 'Available (Unused)', created: Date.now() };
-        saveDb();
+        return json({ ok: true });
       }
-      return json({ ok: true });
+
+      // Both Owner Operator and Master Admin can Revoke / Re-Issue their own license
+      if (b.action === 'status' && lic) {
+        if (!isMaster && lic.ownerRadius !== me.radiusId) return json({ ok: false, error: 'Forbidden' }, 403);
+        lic.status = b.status;
+        delete db.machines[b.key];
+        lic.boundHw = null;
+        lic.machineName = (b.status === 'revoked') ? 'Unbound (Revoked)' : 'Available (Unused)';
+        saveDb();
+        return json({ ok: true });
+      }
     }
 
     if (url === '/api/cloud/cmd' && req.method === 'POST') {
       const b = await readBody(req);
-      if (b.licenseKey && b.cmd) db.cmdQueue[b.licenseKey] = b.cmd;
+      const lic = db.licenses[b.licenseKey];
+      if (lic && (isMaster || lic.ownerRadius === me.radiusId) && b.cmd) {
+        db.cmdQueue[b.licenseKey] = b.cmd;
+      }
       return json({ ok: true });
     }
 
     if (url === '/api/cloud/vouchers' && req.method === 'POST') {
+      if (!isMaster) return json({ ok: false, error: 'Master Admin only' }, 403);
       const b = await readBody(req);
       const peso = Number(b.peso || 5), qty = Math.min(50, Number(b.qty || 1));
       const secMap = { 1: 900, 5: 18000, 10: 43200, 50: 259200 };
@@ -479,14 +663,21 @@ http.createServer(async (req, res) => {
     }
   }
 
-  // 4. Protected Remote Tunnel (/tunnel/:licenseKey/admin)
+  // 4. Protected Remote Tunnel (Restricted to Master Admin or License Owner)
   if (url.startsWith('/tunnel/')) {
-    if (!isAuthed(req)) {
+    const me = getSessionUser(req);
+    if (!me) {
       res.writeHead(302, { Location: '/' });
       return res.end();
     }
     const parts = url.split('/');
     const licKey = (parts[2] || '').toUpperCase();
+    const lic = db.licenses[licKey];
+    if (!lic || (me.role !== 'superadmin' && lic.ownerRadius !== me.radiusId)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      return res.end('Forbidden: You do not own this machine license.');
+    }
+
     const targetPath = '/' + parts.slice(3).join('/');
     const reqId = crypto.randomBytes(6).toString('hex');
     let rawBody = '';
@@ -511,4 +702,4 @@ http.createServer(async (req, res) => {
 
   res.writeHead(200, { 'Content-Type': 'text/html' });
   res.end(HTML);
-}).listen(PORT, '0.0.0.0', () => console.log('KiFi System Protected Server running on port', PORT));
+}).listen(PORT, '0.0.0.0', () => console.log('KiFi System Multi-Operator & RADIUS ID Server running on port', PORT));
