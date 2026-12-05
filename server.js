@@ -154,7 +154,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <button type="button" class="nav act" data-tab="dash"><span>📊 Dashboard</span></button>
   <button type="button" class="nav" data-tab="machines"><span>🖥️ Machines</span></button>
   <button type="button" class="nav" data-tab="licenses"><span>🔑 Licenses (1:1 Lock)</span></button>
-  <button type="button" class="nav" data-tab="buy"><span>🛒 Buy License</span></button>
+  <button type="button" class="nav operator-only" data-tab="buy"><span>🛒 Buy License</span></button>
   <button type="button" class="nav master-only" data-tab="billing" style="display:none;"><span>💳 Payments &amp; MariBank</span><span id="pendBadge" style="display:none;background:#ef4444;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:900;">0</span></button>
   <button type="button" class="nav master-only" data-tab="operators" style="display:none;"><span>👥 Operators &amp; RADIUS IDs</span></button>
   <button type="button" class="nav master-only" data-tab="vouchers" style="display:none;"><span>🎟️ Fleet Vouchers</span></button>
@@ -231,8 +231,11 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
             <div style="color:#09090b;font-size:11px;font-weight:800;margin-top:4px;">Scan via MariBank / InstaPay QR</div>
           </div>
         </div>
-        <label class="lbl" style="display:block;margin-bottom:5px;">MariBank Reference Number</label>
-        <div style="display:flex;gap:8px;"><input id="buyRefNo" style="flex:1;font-family:monospace;" placeholder="Enter MariBank Ref No."><button type="button" class="btn" id="btnSubmitManualPay">Submit</button></div>
+        <label class="lbl" style="display:block;margin-bottom:5px;">1. Upload MariBank Receipt Screenshot (Required)</label>
+        <input type="file" id="buyReceiptFile" accept="image/*" style="width:100%;padding:7px;margin-bottom:10px;">
+        <input type="hidden" id="buyReceiptData">
+        <label class="lbl" style="display:block;margin-bottom:5px;">2. Exact MariBank / InstaPay Reference Number</label>
+        <div style="display:flex;gap:8px;"><input id="buyRefNo" style="flex:1;font-family:monospace;text-transform:uppercase;" placeholder="e.g. 20261205123456"><button type="button" class="btn" id="btnSubmitManualPay">Submit</button></div>
       </div>
       <div class="card">
         <h3 style="margin-bottom:10px;">My License Orders</h3>
@@ -370,11 +373,38 @@ document.getElementById('btnPayInstantQr').onclick = function() {
     if (d.ok && d.checkoutUrl) { window.open(d.checkoutUrl, '_blank'); load(); } else alert(d.error || 'Auto-QRPh unavailable.');
   });
 };
+document.getElementById('buyReceiptFile').onchange = function(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 520 / img.width);
+      canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      document.getElementById('buyReceiptData').value = canvas.toDataURL('image/jpeg', 0.8);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+};
 document.getElementById('btnSubmitManualPay').onclick = function() {
-  const refNo = document.getElementById('buyRefNo').value.trim();
-  if (!refNo) return alert('Enter MariBank Reference Number!');
-  apiPost('/api/cloud/buy', { mode: 'manual_maribank', qty: Math.max(1, +document.getElementById('buyQty').value || 1), refNo }).then(d => {
-    if (d.ok) { document.getElementById('buyRefNo').value = ''; alert('Payment submitted! Master Admin will confirm shortly.'); load(); }
+  const refNo = document.getElementById('buyRefNo').value.trim().toUpperCase();
+  const receiptImg = document.getElementById('buyReceiptData').value;
+  if (!receiptImg) return alert('Please upload your MariBank payment receipt screenshot first!');
+  if (!/^[A-Z0-9]{8,28}$/.test(refNo)) return alert('Invalid Reference Number! Must be 8-28 letters/numbers from your MariBank receipt.');
+  apiPost('/api/cloud/buy', { mode: 'manual_maribank', qty: Math.max(1, +document.getElementById('buyQty').value || 1), refNo, receiptImg }).then(d => {
+    if (d.ok) {
+      document.getElementById('buyRefNo').value = '';
+      document.getElementById('buyReceiptFile').value = '';
+      document.getElementById('buyReceiptData').value = '';
+      alert('Payment & Receipt submitted! Master Admin will verify in MariBank before issuing your license.');
+      load();
+    } else {
+      alert(d.error || 'Submission rejected!');
+    }
   });
 };
 document.getElementById('cfgQrFile').onchange = function(e) {
@@ -443,7 +473,7 @@ function load(){
     document.getElementById('myRadiusId').innerText = me.radiusId || 'RAD-000000';
     document.getElementById('acctRadBox').value = me.radiusId || 'RAD-000000';
     document.getElementById('loggedUserLbl').innerText = (isMaster ? '👑 Master: ' : '👤 Operator: ') + (me.username || '');
-    document.querySelectorAll('.master-only').forEach(el => { el.style.display = isMaster ? (el.id === 'genLicCard' || el.classList.contains('nav') ? 'flex' : 'block') : 'none'; });
+    document.querySelectorAll('.master-only').forEach(el => { el.style.display = isMaster ? (el.id === 'genLicCard' || el.classList.contains('nav') ? 'flex' : 'block') : 'none'; }); document.querySelectorAll('.operator-only').forEach(el => { el.style.display = !isMaster ? 'flex' : 'none'; });
 
     const bCfg = d.billing || {}; unitPricePhp = Number(bCfg.pricePhp || 500);
     document.getElementById('buyUnitPrice').innerText = '₱' + unitPricePhp.toFixed(2);
@@ -489,7 +519,8 @@ function load(){
       document.getElementById('allOrderRows').innerHTML = ords.length ? ords.map(o => {
         const cls = o.status === 'approved' ? 'on' : (o.status === 'rejected' ? 'off' : 'pend');
         const act = o.status === 'pending' ? '<button type="button" class="btn btn-grn" data-act="approve_ord" data-k="' + o.id + '">✅ Confirm &amp; Issue License</button> <button type="button" class="btn btn-red" data-act="reject_ord" data-k="' + o.id + '">Reject</button>' : ((o.issuedKeys || []).join(', ') || 'Done');
-        return '<tr><td><b>' + o.username + '</b><br><small style="color:#facc15;">' + o.radiusId + '</small></td><td><b>' + (o.refNo || o.id) + '</b></td><td>' + o.qty + ' (₱' + o.amount + ')</td><td><span class="badge ' + cls + '">' + o.status.toUpperCase() + '</span></td><td>' + act + '</td></tr>';
+        const rcptHtml = o.receiptImg ? '<br><a href="' + o.receiptImg + '" target="_blank" style="color:#38bdf8;font-size:11px;">🖼️ View Receipt</a>' : '';
+        return '<tr><td><b>' + o.username + '</b><br><small style="color:#facc15;">' + o.radiusId + '</small></td><td><b>' + (o.refNo || o.id) + '</b>' + rcptHtml + '</td><td>' + o.qty + ' (₱' + o.amount + ')</td><td><span class="badge ' + cls + '">' + o.status.toUpperCase() + '</span></td><td>' + act + '</td></tr>';
       }).join('') : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr>';
     }
 
@@ -628,9 +659,13 @@ http.createServer(async (req, res) => {
         saveDb(); return json({ ok: true, orderId, checkoutUrl });
       }
       const refNo = String(b.refNo || '').trim().toUpperCase();
-      if (!refNo) return json({ ok: false, error: 'Reference required' }, 400);
+      const receiptImg = String(b.receiptImg || '');
+      if (!/^[A-Z0-9]{8,28}$/.test(refNo)) return json({ ok: false, error: 'Invalid Reference Number format (8-28 alphanumeric characters required)!' }, 400);
+      if (!receiptImg.startsWith('data:image/')) return json({ ok: false, error: 'Payment receipt screenshot is required!' }, 400);
       if (!Array.isArray(db.orders)) db.orders = [];
-      db.orders.unshift({ id: orderId, mode: 'manual_maribank', refNo, username: me.username, radiusId: me.radiusId, qty, amount, status: 'pending', created: Date.now() });
+      const dup = db.orders.find(o => o.refNo === refNo && o.status !== 'rejected');
+      if (dup) return json({ ok: false, error: 'Anti-Fraud Alert: This Reference Number was already used!' }, 400);
+      db.orders.unshift({ id: orderId, mode: 'manual_maribank', refNo, receiptImg, username: me.username, radiusId: me.radiusId, qty, amount, status: 'pending', created: Date.now() });
       saveDb(); return json({ ok: true, orderId });
     }
 
