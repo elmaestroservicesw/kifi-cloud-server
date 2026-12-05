@@ -107,7 +107,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <div class="login-box">
     <div style="font-size:22px;font-weight:900;color:#fff;margin-bottom:6px;"><span style="background:#ea580c;padding:3px 8px;border-radius:6px;font-size:16px;">KiFi</span> System</div>
     <p id="authSub" style="font-size:12px;color:#9ca3af;margin-bottom:18px;">Sign in to your Operator or Master Account</p>
-    <input type="text" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Username">
+    <input type="email" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Gmail Address (or Master Username)">
     <input type="password" id="cPass" style="width:100%;margin-bottom:14px;" placeholder="Password">
     <button type="button" class="btn" id="btnCloudLogin" style="width:100%;padding:12px;font-size:14px;">SIGN IN</button>
     <button type="button" class="btn btn-blu" id="btnToggleReg" style="width:100%;padding:10px;font-size:12px;margin-top:8px;background:transparent;border:1px solid #27272a;color:#38bdf8;">New Buyer? Create Operator Account (Get RADIUS ID)</button>
@@ -196,7 +196,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <div id="operators" class="sec">
     <h1 style="margin-bottom:14px;">Registered Operators &amp; RADIUS IDs</h1>
     <div class="card">
-      <table><thead><tr><th>Username</th><th>RADIUS ID</th><th>Role</th><th>Owned Licenses</th></tr></thead>
+      <table><thead><tr><th>Operator Gmail</th><th>RADIUS ID</th><th>Role</th><th>Owned Licenses</th></tr></thead>
       <tbody id="opRows"></tbody></table>
     </div>
   </div>
@@ -249,7 +249,7 @@ function doLogoutUI() {
 
 document.getElementById('btnToggleReg').onclick = function() {
   isRegMode = !isRegMode;
-  document.getElementById('authSub').innerText = isRegMode ? 'Register a new Operator account & generate your RADIUS ID' : 'Sign in to your Operator or Master Account';
+  document.getElementById('authSub').innerText = isRegMode ? 'Register using your Gmail to get your RADIUS ID' : 'Sign in with your Gmail or Master Account'; document.getElementById('cUser').placeholder = isRegMode ? 'Enter your Gmail (e.g. name@gmail.com)' : 'Gmail Address (or Master Username)';
   document.getElementById('btnCloudLogin').innerText = isRegMode ? 'CREATE OPERATOR ACCOUNT' : 'SIGN IN';
   this.innerText = isRegMode ? 'Already have an account? Back to Sign In' : 'New Buyer? Create Operator Account (Get RADIUS ID)';
   document.getElementById('cLoginErr').style.display = 'none';
@@ -525,11 +525,14 @@ http.createServer(async (req, res) => {
     const b = await readBody(req);
     const uname = (b.username || '').trim().toLowerCase();
     const pw = String(b.password || '');
-    if (!uname || uname.length < 3 || !pw || pw.length < 4) {
-      return json({ ok: false, error: 'Username (min 3) & password (min 4) required' }, 400);
+    if (!uname || !uname.endsWith('@gmail.com') || uname.length < 13) {
+      return json({ ok: false, error: 'Please enter a valid @gmail.com address!' }, 400);
+    }
+    if (!pw || pw.length < 4) {
+      return json({ ok: false, error: 'Password must be at least 4 characters!' }, 400);
     }
     if (db.users[uname]) {
-      return json({ ok: false, error: 'Username already exists!' }, 400);
+      return json({ ok: false, error: 'This Gmail is already registered!' }, 400);
     }
     const radiusId = 'RAD-' + crypto.randomBytes(3).toString('hex').toUpperCase();
     db.users[uname] = { username: uname, password: pw, role: 'operator', radiusId, created: Date.now() };
