@@ -1,10 +1,12 @@
 const http = require('http');
 const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 
 const PORT = process.env.PORT || 3000;
 const DB_FILE = './cloud_db.json';
+if (!fs.existsSync('./ota_files')) fs.mkdirSync('./ota_files', { recursive: true });
 const otpStore = new Map();
 
 let db = {
@@ -19,6 +21,7 @@ let db = {
     qrImageUrl: ''
   },
   orders: [],
+  otaReleases: [],
   licenses: {
     'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', ownerUser: 'restybriola@gmail.com', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
     'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', ownerUser: 'restybriola@gmail.com', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() }
@@ -157,6 +160,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <button type="button" class="nav operator-only" data-tab="buy"><span>🛒 Buy License</span></button>
   <button type="button" class="nav master-only" data-tab="billing" style="display:none;"><span>💳 Payments &amp; MariBank</span><span id="pendBadge" style="display:none;background:#ef4444;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:900;">0</span></button>
   <button type="button" class="nav master-only" data-tab="operators" style="display:none;"><span>👥 Operators &amp; RADIUS IDs</span></button>
+  <button type="button" class="nav master-only" data-tab="ota" style="display:none;"><span>🚀 OTA Updates</span></button>
   <button type="button" class="nav master-only" data-tab="vouchers" style="display:none;"><span>🎟️ Fleet Vouchers</span></button>
   <button type="button" class="nav" data-tab="account"><span>⚙️ Account &amp; Security</span></button>
   <div style="margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);">
@@ -272,6 +276,30 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <div id="operators" class="sec">
     <h1 style="margin-bottom:14px;">Registered Operators &amp; RADIUS IDs</h1>
     <div class="card"><table><thead><tr><th>Operator Gmail</th><th>RADIUS ID</th><th>Role</th><th>Owned Licenses</th></tr></thead><tbody id="opRows"></tbody></table></div>
+  </div>
+
+  <div id="ota" class="sec">
+    <h1 style="margin-bottom:14px;">OTA Firmware &amp; .IMG Archive (Non-Destructive)</h1>
+    <div class="card">
+      <h3 style="margin-bottom:10px;">Publish New System Update (Old versions are preserved)</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px;">
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">Version Tag</label><input id="otaVer" style="width:100%;" placeholder="e.g. v3.1.0-PRO"></div>
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">Release Notes</label><input id="otaNotes" style="width:100%;" placeholder="e.g. Faster coin debounce &amp; UI fix"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px;">
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">Option A: Upload OTA File (.img / .tar.gz / .zip)</label><input type="file" id="otaFileInp" accept=".img,.tar.gz,.tgz,.zip" style="width:100%;padding:7px;"></div>
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">Option B: Or Direct .IMG Download URL (For large SD images)</label><input id="otaUrlInp" style="width:100%;" placeholder="https://github.com..."></div>
+      </div>
+      <button type="button" class="btn btn-grn" id="btnPublishOta">🚀 Publish OTA Update</button>
+      <span id="otaUploadStatus" style="font-size:12px;color:#facc15;margin-left:10px;"></span>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px;">Published OTA Versions (All Versions Retained)</h3>
+      <table>
+        <thead><tr><th>Version</th><th>Notes</th><th>File / Source</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody id="otaRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No OTA updates published yet</td></tr></tbody>
+      </table>
+    </div>
   </div>
 
   <div id="vouchers" class="sec">
@@ -456,6 +484,21 @@ document.addEventListener('click', function(e) {
   else if (act === 'delete') { if (confirm('Delete license?')) apiPost('/api/cloud/license', {action:'delete', key}).then(load); }
   else if (act === 'copy') { navigator.clipboard.writeText(key); alert('Copied: ' + key); }
   else if (act === 'xfer') { xferTargetKey = key; document.getElementById('xferKeyLbl').innerText = key; document.getElementById('xferRadiusInp').value = ''; document.getElementById('transferModal').style.display = 'flex'; }
+  else if (act === 'reset_adm') {
+    const newPass = prompt('Enter new Admin Panel password for this machine (leave blank for default "admin"):', 'admin');
+    if (newPass === null) return;
+    const cleanPw = (newPass.trim() || 'admin').replace(/[^a-zA-Z0-9_@-]/g, '');
+    apiPost('/api/cloud/reset-machine-admin', { licenseKey: key, newPass: cleanPw }).then(d => {
+      if (d.ok) alert('Password reset command sent! Local admin password will be "' + cleanPw + '" within 4 seconds.');
+    });
+  }
+  else if (act === 'push_ota') {
+    if (confirm('Push this OTA update to all ONLINE machines? (Sales, licenses & users are preserved)')) {
+      apiPost('/api/cloud/push-ota', { otaId: key }).then(d => {
+        if (d.ok) alert('OTA update queued for ' + (d.count || 0) + ' online machine(s)!');
+      });
+    }
+  }
   else if (act === 'term') { activeLic = key; document.getElementById('termBox').style.display = 'block'; document.getElementById('termTitle').innerText = 'Remote Shell: ' + key; }
   else if (act === 'approve_ord') apiPost('/api/cloud/billing', { action: 'approve', orderId: key }).then(() => { alert('Confirmed! License issued to buyer.'); load(); });
   else if (act === 'reject_ord') apiPost('/api/cloud/billing', { action: 'reject', orderId: key }).then(load);
@@ -531,7 +574,7 @@ function load(){
       if (isOnline) { onCnt++; salesSum += (m.dailySales || 0); } else { offCnt++; }
       const stBadge = isOnline ? '<span class="badge on">ONLINE</span>' : '<span class="badge off">OFFLINE</span>';
       dRows.push('<tr><td><b>' + l.machineName + '</b><br><small style="color:#9ca3af">' + l.key + '</small></td><td>' + stBadge + '</td><td>' + (m.activeUsers || 0) + '</td><td style="color:#4ade80;font-weight:700">₱' + (m.dailySales || 0).toFixed(2) + '</td><td>₱' + (m.totalSales || 0).toFixed(2) + '</td><td>' + (m.pingMs || 0) + ' ms</td></tr>');
-      mRows.push('<tr><td><b>' + l.machineName + '</b></td><td>' + l.key + '</td><td>' + stBadge + '</td><td>' + (m.lastSeen ? Math.round((now - m.lastSeen) / 1000) + 's ago' : 'Never') + '</td><td><button type="button" class="btn btn-blu" data-act="term" data-k="' + l.key + '">Terminal</button> <a class="btn" href="/tunnel/' + l.key + '/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
+      mRows.push('<tr><td><b>' + l.machineName + '</b></td><td>' + l.key + '</td><td>' + stBadge + '</td><td>' + (m.lastSeen ? Math.round((now - m.lastSeen) / 1000) + 's ago' : 'Never') + '</td><td><button type="button" class="btn btn-blu" data-act="term" data-k="' + l.key + '">Terminal</button> <button type="button" class="btn btn-gld" data-act="reset_adm" data-k="' + l.key + '">🔑 Reset Admin Pass</button> <a class="btn" href="/tunnel/' + l.key + '/admin" target="_blank" style="text-decoration:none">Remote Admin</a></td></tr>');
     });
     document.getElementById('mTot').innerText = (onCnt + offCnt); document.getElementById('mSub').innerText = onCnt + ' Online • ' + offCnt + ' Offline';
     document.getElementById('lTot').innerText = lics.filter(x => x.status === 'active').length; document.getElementById('sTot').innerText = '₱' + salesSum.toFixed(2);
@@ -641,7 +684,7 @@ http.createServer(async (req, res) => {
       Object.values(db.licenses || {}).forEach(l => { if (isMaster || l.ownerUser === me.username || l.ownerRadius === me.radiusId) { scopedLicenses[l.key] = l; if (db.machines[l.key]) scopedMachines[l.key] = db.machines[l.key]; } });
       const scopedOrders = (db.orders || []).filter(o => isMaster || o.username === me.username);
       const allUsers = isMaster ? Object.values(db.users).map(u => ({ username: u.username, radiusId: u.radiusId, role: u.role, licCount: Object.values(db.licenses).filter(l => l.ownerRadius === u.radiusId).length })) : [];
-      return json({ me: { username: me.username, role: me.role, radiusId: me.radiusId }, billing: db.billing || {}, autoQrphEnabled: !!pmKey, orders: scopedOrders, licenses: scopedLicenses, machines: scopedMachines, allUsers, fleetVouchers: isMaster ? db.fleetVouchers : {}, cmdResults: db.cmdResults });
+      return json({ me: { username: me.username, role: me.role, radiusId: me.radiusId }, billing: db.billing || {}, otaReleases: isMaster ? (db.otaReleases || []) : [], autoQrphEnabled: !!pmKey, orders: scopedOrders, licenses: scopedLicenses, machines: scopedMachines, allUsers, fleetVouchers: isMaster ? db.fleetVouchers : {}, cmdResults: db.cmdResults });
     }
 
     if (url === '/api/cloud/buy' && req.method === 'POST') {
