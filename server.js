@@ -15,6 +15,8 @@ let db = {
     'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', ownerUser: 'admin', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
     'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', ownerUser: 'admin', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() }
   },
+  billing: { pricePhp: 500, bankName: 'MariBank (SeaBank PH)', acctName: 'Resty Briola', acctNo: '09XXXXXXXXX', qrImageUrl: '' },
+  orders: [],
   machines: {},
   fleetVouchers: {},
   cmdQueue: {},
@@ -36,6 +38,15 @@ if (fs.existsSync(DB_FILE)) {
       if (!l.ownerUser) { l.ownerUser = 'admin'; l.ownerRadius = 'RAD-MASTER01'; }
     });
   } catch (e) {}
+}
+function issueLicenses(username, radiusId, qty, label) {
+  const keys = [];
+  for (let i = 0; i < qty; i++) {
+    const k = 'KIFI-2026-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    db.licenses[k] = { key: k, ownerUser: username, ownerRadius: radiusId, status: 'active', boundHw: null, machineName: label || 'Available (Unused)', created: Date.now() };
+    keys.push(k);
+  }
+  return keys;
 }
 function saveDb() {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
@@ -147,6 +158,8 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
   <button type="button" class="nav act" data-tab="dash">📊 Dashboard</button>
   <button type="button" class="nav" data-tab="machines">🖥️ Machines</button>
   <button type="button" class="nav" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
+  <button type="button" class="nav" data-tab="buy">🛒 Buy License</button>
+  <button type="button" class="nav master-only" data-tab="billing" style="display:none;">💳 Payments &amp; MariBank</button>
   <button type="button" class="nav master-only" data-tab="operators" style="display:none;">👥 Operators &amp; RADIUS IDs</button>
   <button type="button" class="nav master-only" data-tab="vouchers" style="display:none;">🎟️ Fleet Vouchers</button>
   <button type="button" class="nav" data-tab="account">⚙️ Account &amp; Security</button>
@@ -215,6 +228,58 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
       <button type="button" class="btn" id="btnGenV">Create Fleet Vouchers</button>
     </div>
     <div class="card" id="fvList" style="font-family:monospace;color:#facc15;font-size:13px;"></div>
+  </div>
+
+  <div id="buy" class="sec">
+    <h1 style="margin-bottom:14px;">Buy KiFi Lifetime License (1:1 Lock)</h1>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+      <div class="card" style="border-color:rgba(250,204,21,.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div><div class="lbl">PRICE PER LICENSE</div><div style="font-size:28px;font-weight:900;color:#facc15;" id="buyUnitPrice">₱500.00</div></div>
+          <div><label class="lbl" style="display:block;margin-bottom:4px;">Qty</label><input id="buyQty" type="number" min="1" max="20" value="1" style="width:72px;text-align:center;font-weight:900;"></div>
+        </div>
+        <div style="background:#09090b;padding:10px 12px;border-radius:10px;margin-bottom:14px;display:flex;justify-content:space-between;">
+          <span class="lbl">Total Amount:</span><b style="font-size:18px;color:#4ade80;" id="buyTotalPhp">₱500.00</b>
+        </div>
+        <div id="autoQrphBox" style="display:none;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.08);">
+          <button type="button" class="btn btn-grn" id="btnPayInstantQr" style="width:100%;padding:12px;">⚡ Pay Instantly via QRPh (MariBank / GCash / Maya)</button>
+          <div style="font-size:11px;color:#9ca3af;margin-top:6px;text-align:center;">Instant automatic delivery upon payment confirmation.</div>
+        </div>
+        <div style="background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.25);border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px;line-height:1.6;">
+          <div style="font-weight:800;color:#38bdf8;margin-bottom:4px;">🏦 Direct MariBank Transfer</div>
+          <div>Bank: <b id="mbBankName">MariBank (SeaBank PH)</b></div>
+          <div>Account Name: <b id="mbAcctName">Resty Briola</b></div>
+          <div>Account No.: <b id="mbAcctNo" style="color:#facc15;font-family:monospace;font-size:14px;">09XXXXXXXXX</b> <button type="button" class="btn btn-blu" id="btnCopyAcct" style="padding:2px 7px;font-size:10px;margin-left:6px;">Copy</button></div>
+          <div id="mbQrWrap" style="margin-top:10px;text-align:center;display:none;"><img id="mbQrImg" src="" style="max-width:180px;border-radius:10px;border:2px solid #facc15;"></div>
+        </div>
+        <label class="lbl" style="display:block;margin-bottom:5px;">MariBank Reference Number</label>
+        <div style="display:flex;gap:8px;"><input id="buyRefNo" style="flex:1;font-family:monospace;" placeholder="Enter MariBank Ref No."><button type="button" class="btn" id="btnSubmitManualPay">Submit</button></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px;">My License Orders</h3>
+        <table><thead><tr><th>Ref / ID</th><th>Qty</th><th>Total</th><th>Status</th><th>Issued License</th></tr></thead>
+        <tbody id="myOrderRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div id="billing" class="sec">
+    <h1 style="margin-bottom:14px;">Payments &amp; MariBank Settings</h1>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;">
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">License Price (₱)</label><input id="cfgPrice" type="number" style="width:100%;" value="500"></div>
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">Bank Name</label><input id="cfgBank" style="width:100%;" value="MariBank (SeaBank PH)"></div>
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">Account Name</label><input id="cfgAcctName" style="width:100%;" value="Resty Briola"></div>
+        <div><label class="lbl" style="display:block;margin-bottom:4px;">MariBank Account No.</label><input id="cfgAcctNo" style="width:100%;" placeholder="09XXXXXXXXX"></div>
+      </div>
+      <div style="margin-bottom:12px;"><label class="lbl" style="display:block;margin-bottom:4px;">MariBank QR Image URL (Optional)</label><input id="cfgQrUrl" style="width:100%;" placeholder="https://..."></div>
+      <button type="button" class="btn btn-grn" id="btnSaveBilling">Save MariBank Settings</button>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px;">Buyer Payment Requests</h3>
+      <table><thead><tr><th>Buyer / RADIUS ID</th><th>Method / Ref</th><th>Qty / Total</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="allOrderRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr></tbody></table>
+    </div>
   </div>
 
   <div id="account" class="sec">
@@ -385,6 +450,36 @@ document.getElementById('btnCopyRad').onclick = function() {
   alert('Copied your RADIUS ID: ' + r);
 };
 
+let unitPricePhp = 500, billingInit = false;
+document.getElementById('btnCopyAcct').onclick = function() {
+  navigator.clipboard.writeText(document.getElementById('mbAcctNo').innerText);
+  alert('Copied MariBank Account Number!');
+};
+document.getElementById('buyQty').oninput = function() {
+  document.getElementById('buyTotalPhp').innerText = '₱' + (Math.max(1, +this.value || 1) * unitPricePhp).toFixed(2);
+};
+document.getElementById('btnPayInstantQr').onclick = function() {
+  const qty = Math.max(1, +document.getElementById('buyQty').value || 1);
+  apiPost('/api/cloud/buy', { mode: 'auto_qrph', qty }).then(d => {
+    if (d.ok && d.checkoutUrl) { window.open(d.checkoutUrl, '_blank'); load(); }
+    else alert(d.error || 'Auto-QRPh unavailable.');
+  });
+};
+document.getElementById('btnSubmitManualPay').onclick = function() {
+  const qty = Math.max(1, +document.getElementById('buyQty').value || 1);
+  const refNo = document.getElementById('buyRefNo').value.trim();
+  if (!refNo) return alert('Enter MariBank Reference Number!');
+  apiPost('/api/cloud/buy', { mode: 'manual_maribank', qty, refNo }).then(d => {
+    if (d.ok) { document.getElementById('buyRefNo').value = ''; alert('Payment submitted!'); load(); }
+  });
+};
+document.getElementById('btnSaveBilling').onclick = function() {
+  apiPost('/api/cloud/billing', {
+    action: 'config', pricePhp: +document.getElementById('cfgPrice').value || 500,
+    bankName: document.getElementById('cfgBank').value.trim(), acctName: document.getElementById('cfgAcctName').value.trim(),
+    acctNo: document.getElementById('cfgAcctNo').value.trim(), qrImageUrl: document.getElementById('cfgQrUrl').value.trim()
+  }).then(() => { alert('MariBank Settings Saved!'); load(); });
+};
 document.getElementById('btnSaveAcct').onclick = function() {
   const newPass = document.getElementById('updPass').value;
   if (!newPass) return alert('Enter a new password!');
@@ -439,6 +534,12 @@ document.addEventListener('click', function(e) {
     document.getElementById('xferKeyLbl').innerText = key;
     document.getElementById('xferRadiusInp').value = '';
     document.getElementById('transferModal').style.display = 'flex';
+  } else if (act === 'approve_ord') {
+    apiPost('/api/cloud/billing', { action: 'approve', orderId: key }).then(() => { alert('Approved & License Issued!'); load(); });
+  } else if (act === 'reject_ord') {
+    apiPost('/api/cloud/billing', { action: 'reject', orderId: key }).then(load);
+  } else if (act === 'verify_qr') {
+    apiPost('/api/cloud/verify-order', { orderId: key }).then(d => { alert(d.paid ? 'Paid! License issued.' : 'Still pending.'); load(); });
   } else if (act === 'term') {
     activeLic = key;
     document.getElementById('termBox').style.display = 'block';
@@ -536,6 +637,37 @@ function load(){
       ).join('');
     }
 
+    const bCfg = d.billing || {};
+    unitPricePhp = Number(bCfg.pricePhp || 500);
+    document.getElementById('buyUnitPrice').innerText = '₱' + unitPricePhp.toFixed(2);
+    document.getElementById('buyTotalPhp').innerText = '₱' + (Math.max(1, +document.getElementById('buyQty').value || 1) * unitPricePhp).toFixed(2);
+    document.getElementById('mbBankName').innerText = bCfg.bankName || 'MariBank (SeaBank PH)';
+    document.getElementById('mbAcctName').innerText = bCfg.acctName || 'Resty Briola';
+    document.getElementById('mbAcctNo').innerText = bCfg.acctNo || '09XXXXXXXXX';
+    document.getElementById('mbQrWrap').style.display = bCfg.qrImageUrl ? 'block' : 'none';
+    if (bCfg.qrImageUrl) document.getElementById('mbQrImg').src = bCfg.qrImageUrl;
+    document.getElementById('autoQrphBox').style.display = d.autoQrphEnabled ? 'block' : 'none';
+    if (isMaster && !billingInit) {
+      billingInit = true;
+      document.getElementById('cfgPrice').value = unitPricePhp;
+      document.getElementById('cfgBank').value = bCfg.bankName || 'MariBank (SeaBank PH)';
+      document.getElementById('cfgAcctName').value = bCfg.acctName || 'Resty Briola';
+      document.getElementById('cfgAcctNo').value = bCfg.acctNo || '';
+      document.getElementById('cfgQrUrl').value = bCfg.qrImageUrl || '';
+    }
+    const ords = d.orders || [];
+    document.getElementById('myOrderRows').innerHTML = ords.length ? ords.map(o => {
+      const cls = o.status === 'approved' ? 'on' : (o.status === 'rejected' ? 'off' : 'avail');
+      const info = (o.status === 'pending' && o.mode === 'auto_qrph') ? '<button type="button" class="btn btn-blu" data-act="verify_qr" data-k="' + o.id + '">Verify Paid</button>' : ((o.issuedKeys || []).join(', ') || '-');
+      return '<tr><td><b>' + (o.refNo || o.id) + '</b></td><td>' + o.qty + '</td><td>₱' + o.amount + '</td><td><span class="badge ' + cls + '">' + o.status.toUpperCase() + '</span></td><td style="font-family:monospace;color:#4ade80;">' + info + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr>';
+    if (isMaster) {
+      document.getElementById('allOrderRows').innerHTML = ords.length ? ords.map(o => {
+        const cls = o.status === 'approved' ? 'on' : (o.status === 'rejected' ? 'off' : 'avail');
+        const act = o.status === 'pending' ? '<button type="button" class="btn btn-grn" data-act="approve_ord" data-k="' + o.id + '">Approve</button> <button type="button" class="btn btn-red" data-act="reject_ord" data-k="' + o.id + '">Reject</button>' : ((o.issuedKeys || []).join(', ') || 'Done');
+        return '<tr><td><b>' + o.username + '</b><br><small style="color:#facc15;">' + o.radiusId + '</small></td><td><b>' + (o.refNo || o.id) + '</b></td><td>' + o.qty + ' (₱' + o.amount + ')</td><td><span class="badge ' + cls + '">' + o.status.toUpperCase() + '</span></td><td>' + act + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr>';
+    }
     if (activeLic && d.cmdResults[activeLic]) document.getElementById('cmdOut').innerText = d.cmdResults[activeLic];
     document.getElementById('fvList').innerText = Object.entries(d.fleetVouchers || {}).filter(v => !v[1].used).map(v => v[0] + ' (₱' + v[1].peso + ')').join(', ') || 'No active fleet vouchers';
   }).catch(() => {});
@@ -632,6 +764,17 @@ http.createServer(async (req, res) => {
     const tok = crypto.randomBytes(16).toString('hex');
     sessions.set(tok, uname);
     return json({ ok: true, token: tok, radiusId });
+  }
+
+  if (url === '/api/webhook/paymongo' && req.method === 'POST') {
+    const b = await readBody(req);
+    const ev = b && b.data && b.data.attributes && b.data.attributes.type;
+    if (ev === 'checkout_session.payment.paid' || ev === 'payment.paid') {
+      const csId = b.data.attributes.data && b.data.attributes.data.id;
+      const ord = (db.orders || []).find(o => o.checkoutId === csId && o.status === 'pending');
+      if (ord) { ord.status = 'approved'; ord.issuedKeys = issueLicenses(ord.username, ord.radiusId, ord.qty, 'Available (QRPh Paid)'); saveDb(); }
+    }
+    return json({ received: true });
   }
 
   if (url === '/api/cloud/login' && req.method === 'POST') {
@@ -740,6 +883,69 @@ http.createServer(async (req, res) => {
         fleetVouchers: isMaster ? db.fleetVouchers : {},
         cmdResults: db.cmdResults
       });
+    }
+
+    if (url === '/api/cloud/buy' && req.method === 'POST') {
+      const b = await readBody(req);
+      const qty = Math.min(20, Math.max(1, Number(b.qty || 1)));
+      const amount = qty * Number((db.billing && db.billing.pricePhp) || 500);
+      const orderId = 'ORD-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+      const pmKey = (process.env.PAYMONGO_SECRET_KEY || '').trim();
+      if (b.mode === 'auto_qrph' && pmKey) {
+        const authHdr = 'Basic ' + Buffer.from(pmKey + ':').toString('base64');
+        const pmRes = await fetch('https://paymongo.com', {
+          method: 'POST',
+          headers: { 'Authorization': authHdr, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: { attributes: { description: 'KiFi License (' + me.radiusId + ')', line_items: [{ currency: 'PHP', amount: Math.round(amount * 100), name: 'KiFi 1:1 License', quantity: qty }], payment_method_types: ['qrph', 'gcash', 'paymaya'] } } })
+        }).then(r => r.json());
+        const checkoutUrl = pmRes && pmRes.data && pmRes.data.attributes && pmRes.data.attributes.checkout_url;
+        const checkoutId = pmRes && pmRes.data && pmRes.data.id;
+        if (!checkoutUrl) return json({ ok: false, error: 'PayMongo error' }, 400);
+        if (!Array.isArray(db.orders)) db.orders = [];
+        db.orders.unshift({ id: orderId, mode: 'auto_qrph', checkoutId, refNo: checkoutId, username: me.username, radiusId: me.radiusId, qty, amount, status: 'pending', created: Date.now() });
+        saveDb();
+        return json({ ok: true, orderId, checkoutUrl });
+      }
+      const refNo = String(b.refNo || '').trim().toUpperCase();
+      if (!refNo) return json({ ok: false, error: 'Reference required' }, 400);
+      if (!Array.isArray(db.orders)) db.orders = [];
+      db.orders.unshift({ id: orderId, mode: 'manual_maribank', refNo, username: me.username, radiusId: me.radiusId, qty, amount, status: 'pending', created: Date.now() });
+      saveDb();
+      return json({ ok: true, orderId });
+    }
+
+    if (url === '/api/cloud/verify-order' && req.method === 'POST') {
+      const b = await readBody(req);
+      const ord = (db.orders || []).find(o => o.id === b.orderId);
+      const pmKey = (process.env.PAYMONGO_SECRET_KEY || '').trim();
+      if (ord && ord.status === 'pending' && ord.checkoutId && pmKey) {
+        const authHdr = 'Basic ' + Buffer.from(pmKey + ':').toString('base64');
+        const chk = await fetch('https://paymongo.com' + ord.checkoutId, { headers: { 'Authorization': authHdr } }).then(r => r.json());
+        const paid = ((chk && chk.data && chk.data.attributes && chk.data.attributes.payments) || []).some(p => p.attributes && p.attributes.status === 'paid');
+        if (paid) {
+          ord.status = 'approved';
+          ord.issuedKeys = issueLicenses(ord.username, ord.radiusId, ord.qty, 'Available (QRPh Paid)');
+          saveDb();
+          return json({ ok: true, paid: true });
+        }
+      }
+      return json({ ok: true, paid: !!(ord && ord.status === 'approved') });
+    }
+
+    if (url === '/api/cloud/billing' && req.method === 'POST') {
+      if (!isMaster) return json({ ok: false }, 403);
+      const b = await readBody(req);
+      if (b.action === 'config') {
+        db.billing = { pricePhp: +b.pricePhp || 500, bankName: b.bankName || 'MariBank', acctName: b.acctName || 'Resty Briola', acctNo: b.acctNo || '', qrImageUrl: b.qrImageUrl || '' };
+        saveDb();
+      } else if (b.action === 'approve') {
+        const ord = (db.orders || []).find(o => o.id === b.orderId && o.status === 'pending');
+        if (ord) { ord.status = 'approved'; ord.issuedKeys = issueLicenses(ord.username, ord.radiusId, ord.qty, 'Available (MariBank Paid)'); saveDb(); }
+      } else if (b.action === 'reject') {
+        const ord = (db.orders || []).find(o => o.id === b.orderId && o.status === 'pending');
+        if (ord) { ord.status = 'rejected'; saveDb(); }
+      }
+      return json({ ok: true });
     }
 
     if (url === '/api/cloud/account' && req.method === 'POST') {
