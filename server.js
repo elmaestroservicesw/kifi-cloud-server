@@ -15,7 +15,7 @@ let db = {
     'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', ownerUser: 'admin', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
     'KIFI-2026-NMWMX4M': { key: 'KIFI-2026-NMWMX4M', ownerUser: 'admin', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() }
   },
-  billing: { pricePhp: 500, bankName: 'MariBank (SeaBank PH)', acctName: 'Resty Briola', acctNo: '09XXXXXXXXX', qrImageUrl: '' },
+  billing: { pricePhp: 500, bankName: 'MariBank (SeaBank PH)', acctName: 'Resty John Carl Briola', acctNo: '17231845719', qrImageUrl: '' },
   orders: [],
   machines: {},
   fleetVouchers: {},
@@ -248,8 +248,8 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
         <div style="background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.25);border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px;line-height:1.6;">
           <div style="font-weight:800;color:#38bdf8;margin-bottom:4px;">🏦 Direct MariBank Transfer</div>
           <div>Bank: <b id="mbBankName">MariBank (SeaBank PH)</b></div>
-          <div>Account Name: <b id="mbAcctName">Resty Briola</b></div>
-          <div>Account No.: <b id="mbAcctNo" style="color:#facc15;font-family:monospace;font-size:14px;">09XXXXXXXXX</b> <button type="button" class="btn btn-blu" id="btnCopyAcct" style="padding:2px 7px;font-size:10px;margin-left:6px;">Copy</button></div>
+          <div>Account Name: <b id="mbAcctName">Resty John Carl Briola</b></div>
+          <div>Account No.: <b id="mbAcctNo" style="color:#facc15;font-family:monospace;font-size:14px;">17231845719</b> <button type="button" class="btn btn-blu" id="btnCopyAcct" style="padding:2px 7px;font-size:10px;margin-left:6px;">Copy</button></div>
           <div id="mbQrWrap" style="margin-top:10px;text-align:center;display:none;"><img id="mbQrImg" src="" style="max-width:180px;border-radius:10px;border:2px solid #facc15;"></div>
         </div>
         <label class="lbl" style="display:block;margin-bottom:5px;">MariBank Reference Number</label>
@@ -272,7 +272,12 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
         <div><label class="lbl" style="display:block;margin-bottom:4px;">Account Name</label><input id="cfgAcctName" style="width:100%;" value="Resty Briola"></div>
         <div><label class="lbl" style="display:block;margin-bottom:4px;">MariBank Account No.</label><input id="cfgAcctNo" style="width:100%;" placeholder="09XXXXXXXXX"></div>
       </div>
-      <div style="margin-bottom:12px;"><label class="lbl" style="display:block;margin-bottom:4px;">MariBank QR Image URL (Optional)</label><input id="cfgQrUrl" style="width:100%;" placeholder="https://..."></div>
+      <div style="margin-bottom:12px;">
+  <label class="lbl" style="display:block;margin-bottom:4px;">Upload MariBank QR Code Image (PNG / JPG Screenshot)</label>
+  <input type="file" id="cfgQrFile" accept="image/*" style="width:100%;padding:7px;">
+  <input type="hidden" id="cfgQrUrl">
+  <div id="cfgQrPreviewWrap" style="margin-top:8px;display:none;"><img id="cfgQrPreview" src="" style="max-height:130px;border-radius:8px;border:1px solid #facc15;"></div>
+</div>
       <button type="button" class="btn btn-grn" id="btnSaveBilling">Save MariBank Settings</button>
     </div>
     <div class="card">
@@ -473,6 +478,28 @@ document.getElementById('btnSubmitManualPay').onclick = function() {
     if (d.ok) { document.getElementById('buyRefNo').value = ''; alert('Payment submitted!'); load(); }
   });
 };
+document.getElementById('cfgQrFile').onchange = function(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const maxW = 420;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      document.getElementById('cfgQrUrl').value = dataUrl;
+      document.getElementById('cfgQrPreview').src = dataUrl;
+      document.getElementById('cfgQrPreviewWrap').style.display = 'block';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+};
 document.getElementById('btnSaveBilling').onclick = function() {
   apiPost('/api/cloud/billing', {
     action: 'config', pricePhp: +document.getElementById('cfgPrice').value || 500,
@@ -642,8 +669,8 @@ function load(){
     document.getElementById('buyUnitPrice').innerText = '₱' + unitPricePhp.toFixed(2);
     document.getElementById('buyTotalPhp').innerText = '₱' + (Math.max(1, +document.getElementById('buyQty').value || 1) * unitPricePhp).toFixed(2);
     document.getElementById('mbBankName').innerText = bCfg.bankName || 'MariBank (SeaBank PH)';
-    document.getElementById('mbAcctName').innerText = bCfg.acctName || 'Resty Briola';
-    document.getElementById('mbAcctNo').innerText = bCfg.acctNo || '09XXXXXXXXX';
+    document.getElementById('mbAcctName').innerText = bCfg.acctName || 'Resty John Carl Briola';
+    document.getElementById('mbAcctNo').innerText = bCfg.acctNo || '17231845719';
     document.getElementById('mbQrWrap').style.display = bCfg.qrImageUrl ? 'block' : 'none';
     if (bCfg.qrImageUrl) document.getElementById('mbQrImg').src = bCfg.qrImageUrl;
     document.getElementById('autoQrphBox').style.display = d.autoQrphEnabled ? 'block' : 'none';
@@ -651,9 +678,9 @@ function load(){
       billingInit = true;
       document.getElementById('cfgPrice').value = unitPricePhp;
       document.getElementById('cfgBank').value = bCfg.bankName || 'MariBank (SeaBank PH)';
-      document.getElementById('cfgAcctName').value = bCfg.acctName || 'Resty Briola';
+      document.getElementById('cfgAcctName').value = bCfg.acctName || 'Resty John Carl Briola';
       document.getElementById('cfgAcctNo').value = bCfg.acctNo || '';
-      document.getElementById('cfgQrUrl').value = bCfg.qrImageUrl || '';
+      document.getElementById('cfgQrUrl').value = bCfg.qrImageUrl || ''; if (bCfg.qrImageUrl) { document.getElementById('cfgQrPreview').src = bCfg.qrImageUrl; document.getElementById('cfgQrPreviewWrap').style.display = 'block'; }
     }
     const ords = d.orders || [];
     document.getElementById('myOrderRows').innerHTML = ords.length ? ords.map(o => {
