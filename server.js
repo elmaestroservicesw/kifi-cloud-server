@@ -1,13 +1,15 @@
 const http = require('http');
 const fs = require('fs');
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
+const otpStore = new Map();
 
 const PORT = process.env.PORT || 3000;
 const DB_FILE = './cloud_db.json';
 
 let db = {
   users: {
-    'admin': { username: 'admin', password: 'admin123', role: 'superadmin', radiusId: 'RAD-MASTER01', created: Date.now() }
+    'restybriola@gmail.com': { username: 'restybriola@gmail.com', password: 'admin123', role: 'superadmin', radiusId: 'RAD-MASTER01', created: Date.now() }
   },
   licenses: {
     'KIFI-2026-UNLI001': { key: 'KIFI-2026-UNLI001', ownerUser: 'admin', ownerRadius: 'RAD-MASTER01', status: 'active', boundHw: null, machineName: 'Available (Unused)', created: Date.now() },
@@ -27,7 +29,7 @@ if (fs.existsSync(DB_FILE)) {
     db = Object.assign(db, saved);
     if (!db.users) {
       db.users = {
-        'admin': { username: saved.adminUser || 'admin', password: saved.adminPass || 'admin123', role: 'superadmin', radiusId: 'RAD-MASTER01', created: Date.now() }
+        'restybriola@gmail.com': { username: 'restybriola@gmail.com', password: saved.adminPass || 'admin123', role: 'superadmin', radiusId: 'RAD-MASTER01', created: Date.now() }
       };
     }
     Object.values(db.licenses || {}).forEach(l => {
@@ -109,8 +111,12 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
     <div style="height:12px;"></div>
     <input type="email" id="cUser" style="width:100%;margin-bottom:10px;" placeholder="Gmail Address">
     <input type="password" id="cPass" style="width:100%;margin-bottom:14px;" placeholder="Password">
+    <input type="text" id="cOtpCode" maxlength="6" style="width:100%;margin-bottom:10px;display:none;text-align:center;letter-spacing:4px;font-family:monospace;font-size:16px;font-weight:900;" placeholder="6-DIGIT OTP CODE">
     <button type="button" class="btn" id="btnCloudLogin" style="width:100%;padding:12px;font-size:14px;">SIGN IN</button>
-    <button type="button" class="btn btn-blu" id="btnToggleReg" style="width:100%;padding:10px;font-size:12px;margin-top:8px;background:transparent;border:1px solid #27272a;color:#38bdf8;">Create Account</button>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button type="button" class="btn" id="btnToggleReg" style="flex:1;padding:9px;font-size:12px;background:transparent;border:1px solid #27272a;color:#38bdf8;">Create Account</button>
+      <button type="button" class="btn" id="btnForgotMode" style="flex:1;padding:9px;font-size:12px;background:transparent;border:1px solid #27272a;color:#facc15;">Forgot Password?</button>
+    </div>
     <div id="cLoginErr" style="color:#f87171;font-size:12px;margin-top:10px;display:none;"></div>
   </div>
 </div>
@@ -224,7 +230,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
 <script>
 let activeLic = '';
 let xferTargetKey = '';
-let isRegMode = false;
+let authMode = 'login'; // 'login' | 'register' | 'forgot_send' | 'forgot_verify'
 let currentRole = 'operator';
 let cloudToken = sessionStorage.getItem('kifi_cloud_token') || '';
 
@@ -247,18 +253,104 @@ function doLogoutUI() {
   document.getElementById('cloudLoginGate').style.display = 'flex';
 }
 
-document.getElementById('btnToggleReg').onclick = function() {
-  isRegMode = !isRegMode;
-  document.getElementById('cUser').placeholder = isRegMode ? 'Enter your Gmail (e.g. name@gmail.com)' : 'Gmail Address';
-  document.getElementById('btnCloudLogin').innerText = isRegMode ? 'CREATE OPERATOR ACCOUNT' : 'SIGN IN';
-  this.innerText = isRegMode ? 'Back to Sign In' : 'Create Account';
+function setAuthMode(mode) {
+  authMode = mode;
+  const uInp = document.getElementById('cUser');
+  const pInp = document.getElementById('cPass');
+  const oInp = document.getElementById('cOtpCode');
+  const mainBtn = document.getElementById('btnCloudLogin');
+  const regBtn = document.getElementById('btnToggleReg');
+  const fgtBtn = document.getElementById('btnForgotMode');
   document.getElementById('cLoginErr').style.display = 'none';
+
+  if (mode === 'register') {
+    uInp.style.display = 'block'; uInp.readOnly = false;
+    uInp.placeholder = 'Enter your Gmail (e.g. name@gmail.com)';
+    pInp.style.display = 'block'; pInp.placeholder = 'Create Password';
+    oInp.style.display = 'none';
+    mainBtn.innerText = 'CREATE ACCOUNT';
+    regBtn.innerText = 'Back to Sign In';
+    fgtBtn.innerText = 'Forgot Password?';
+  } else if (mode === 'forgot_send') {
+    uInp.style.display = 'block'; uInp.readOnly = false;
+    uInp.placeholder = 'Enter Registered Gmail Address';
+    pInp.style.display = 'none';
+    oInp.style.display = 'none';
+    mainBtn.innerText = 'SEND 6-DIGIT OTP TO GMAIL';
+    regBtn.innerText = 'Create Account';
+    fgtBtn.innerText = 'Back to Sign In';
+  } else if (mode === 'forgot_verify') {
+    uInp.readOnly = true;
+    oInp.style.display = 'block'; oInp.value = '';
+    pInp.style.display = 'block'; pInp.value = ''; pInp.placeholder = 'Enter New Password';
+    mainBtn.innerText = 'VERIFY OTP & RESET PASSWORD';
+    regBtn.innerText = 'Resend OTP';
+    fgtBtn.innerText = 'Back to Sign In';
+  } else {
+    uInp.style.display = 'block'; uInp.readOnly = false;
+    uInp.placeholder = 'Gmail Address';
+    pInp.style.display = 'block'; pInp.placeholder = 'Password';
+    oInp.style.display = 'none';
+    mainBtn.innerText = 'SIGN IN';
+    regBtn.innerText = 'Create Account';
+    fgtBtn.innerText = 'Forgot Password?';
+  }
+}
+
+document.getElementById('btnToggleReg').onclick = function() {
+  if (authMode === 'forgot_verify') { setAuthMode('forgot_send'); return; }
+  setAuthMode(authMode === 'register' ? 'login' : 'register');
+};
+document.getElementById('btnForgotMode').onclick = function() {
+  setAuthMode(authMode.startsWith('forgot') ? 'login' : 'forgot_send');
 };
 
 function submitAuth() {
   const username = document.getElementById('cUser').value.trim();
   const password = document.getElementById('cPass').value;
-  const endpoint = isRegMode ? '/api/cloud/register' : '/api/cloud/login';
+  const otp = document.getElementById('cOtpCode').value.trim();
+  const errEl = document.getElementById('cLoginErr');
+  const mainBtn = document.getElementById('btnCloudLogin');
+
+  if (authMode === 'forgot_send') {
+    mainBtn.disabled = true; mainBtn.innerText = 'SENDING OTP...';
+    fetch('/api/cloud/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username })
+    }).then(r => r.json()).then(d => {
+      mainBtn.disabled = false;
+      if (d.ok) {
+        alert('6-Digit OTP sent to ' + username + '! Please check your Gmail inbox or Spam folder.');
+        setAuthMode('forgot_verify');
+      } else {
+        mainBtn.innerText = 'SEND 6-DIGIT OTP TO GMAIL';
+        errEl.innerText = d.error || 'Failed to send OTP!';
+        errEl.style.display = 'block';
+      }
+    }).catch(() => { mainBtn.disabled = false; mainBtn.innerText = 'SEND 6-DIGIT OTP TO GMAIL'; });
+    return;
+  }
+
+  if (authMode === 'forgot_verify') {
+    fetch('/api/cloud/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, otp, password })
+    }).then(r => r.json()).then(d => {
+      if (d.ok) {
+        alert('Password Reset Successful! Sign in with your new password.');
+        document.getElementById('cPass').value = '';
+        setAuthMode('login');
+      } else {
+        errEl.innerText = d.error || 'Invalid or expired OTP code!';
+        errEl.style.display = 'block';
+      }
+    });
+    return;
+  }
+
+  const endpoint = authMode === 'register' ? '/api/cloud/register' : '/api/cloud/login';
   fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -269,12 +361,12 @@ function submitAuth() {
       sessionStorage.setItem('kifi_cloud_token', cloudToken);
       document.cookie = 'kifi_cloud_tok=' + cloudToken + '; path=/; SameSite=Lax';
       document.getElementById('cloudLoginGate').style.display = 'none';
-      document.getElementById('cLoginErr').style.display = 'none';
-      if (d.radiusId && isRegMode) alert('Account Created! Your RADIUS ID is: ' + d.radiusId);
+      errEl.style.display = 'none';
+      if (d.radiusId && authMode === 'register') alert('Account Created! Your RADIUS ID is: ' + d.radiusId);
+      setAuthMode('login');
       load();
     } else {
-      const errEl = document.getElementById('cLoginErr');
-      errEl.innerText = d.error || 'Invalid username or password!';
+      errEl.innerText = d.error || 'Invalid Gmail or password!';
       errEl.style.display = 'block';
     }
   });
@@ -544,14 +636,72 @@ http.createServer(async (req, res) => {
 
   if (url === '/api/cloud/login' && req.method === 'POST') {
     const b = await readBody(req);
-    const uname = (b.username || '').trim().toLowerCase();
+    let uname = (b.username || '').trim().toLowerCase();
+    if (uname === 'admin' && !db.users['admin']) uname = 'restybriola@gmail.com';
     const u = db.users[uname];
     if (u && u.password === String(b.password || '')) {
       const tok = crypto.randomBytes(16).toString('hex');
       sessions.set(tok, uname);
       return json({ ok: true, token: tok, radiusId: u.radiusId });
     }
-    return json({ ok: false, error: 'Invalid username or password!' }, 401);
+    return json({ ok: false, error: 'Invalid Gmail or password!' }, 401);
+  }
+
+  if (url === '/api/cloud/send-otp' && req.method === 'POST') {
+    const b = await readBody(req);
+    let uname = (b.username || '').trim().toLowerCase();
+    if (uname === 'admin' && !db.users['admin']) uname = 'restybriola@gmail.com';
+    const u = db.users[uname];
+    if (!u) return json({ ok: false, error: 'This Gmail address is not registered!' }, 400);
+
+    const smtpUser = process.env.SMTP_USER || '';
+    const smtpPass = process.env.SMTP_PASS || '';
+    if (!smtpUser || !smtpPass) {
+      return json({ ok: false, error: 'SMTP not configured on Render (Set SMTP_USER & SMTP_PASS).' }, 500);
+    }
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    otpStore.set(uname, { code, exp: Date.now() + 600000 });
+
+    try {
+      const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user: smtpUser, pass: smtpPass }
+      });
+      await transporter.sendMail({
+        from: '"KiFi System Security" <' + smtpUser + '>',
+        to: uname,
+        subject: 'KiFi System - Password Reset OTP Code: ' + code,
+        html: '<div style="font-family:sans-serif;padding:20px;background:#12131a;color:#fff;border-radius:12px;">' +
+              '<h2 style="color:#facc15;">KiFi System Password Reset</h2>' +
+              '<p>Your 6-digit verification code is:</p>' +
+              '<div style="font-size:32px;font-weight:900;letter-spacing:6px;color:#4ade80;margin:16px 0;">' + code + '</div>' +
+              '<p style="color:#9ca3af;font-size:12px;">This code expires in 10 minutes. Ignore if you did not request a reset.</p></div>'
+      });
+      return json({ ok: true });
+    } catch (err) {
+      return json({ ok: false, error: 'Email error: ' + (err.message || 'Check Gmail App Password') }, 500);
+    }
+  }
+
+  if (url === '/api/cloud/reset-password' && req.method === 'POST') {
+    const b = await readBody(req);
+    let uname = (b.username || '').trim().toLowerCase();
+    if (uname === 'admin' && !db.users['admin']) uname = 'restybriola@gmail.com';
+    const otp = String(b.otp || '').trim();
+    const newPw = String(b.password || '');
+
+    const record = otpStore.get(uname);
+    if (!record || record.exp < Date.now() || record.code !== otp) {
+      return json({ ok: false, error: 'Invalid or expired 6-digit OTP code!' }, 400);
+    }
+    if (!newPw || newPw.length < 4) {
+      return json({ ok: false, error: 'New password must be at least 4 characters!' }, 400);
+    }
+    db.users[uname].password = newPw;
+    otpStore.delete(uname);
+    saveDb();
+    return json({ ok: true });
   }
 
   if (url === '/api/cloud/logout' && req.method === 'POST') {
