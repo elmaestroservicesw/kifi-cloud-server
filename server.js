@@ -503,6 +503,7 @@ const HTML_APP = `<!DOCTYPE html>
             "<td>" + (m.isOnline ? '<span class="badge b-green">● Online</span>' : '<span class="badge b-red">● Offline</span>') + "</td>" +
             "<td>₱" + Number(m.todaySales || 0).toFixed(2) + "</td>" +
             "<td>" +
+              '<a href="/tunnel/' + encodeURIComponent(m.licenseKey || m.id) + '/admin" target="_blank" class="btn-sm btn-green" style="text-decoration:none;display:inline-block">Remote</a>' +
               '<button class="btn-sm btn-blue" data-push-ota="' + m.id + '">Push OTA</button>' +
               '<button class="btn-sm btn-gold" data-reset-admin="' + m.id + '">Reset Admin Pass</button>' +
               '<button class="btn-sm btn-gray" data-cmd-machine="' + m.id + '">Terminal</button>' +
