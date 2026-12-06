@@ -675,27 +675,30 @@ setInterval(load, 2500);
 </script>
 
 
+
+
 <script>
 async function refreshOtaTable(){
   try {
     const r = await fetch('/api/master/ota');
     const d = await r.json();
-    const list = (d.releases || []).filter(x => !window._otaBoardFilter || window._otaBoardFilter === 'ALL' || x.board === window._otaBoardFilter);
-    const tbl = document.querySelector('#otaBoardFilters')?.parentElement?.querySelector('tbody');
+    const list = (d.releases || []).filter(function(x){ return !window._otaBoardFilter || window._otaBoardFilter === 'ALL' || x.board === window._otaBoardFilter; });
+    const box = document.getElementById('otaBoardFilters');
+    const tbl = box && box.parentElement ? box.parentElement.querySelector('tbody') : null;
     if (!tbl) return;
     if (list.length === 0) {
       tbl.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px">No OTA updates published yet</td></tr>';
       return;
     }
-    tbl.innerHTML = list.map(x => `
-      <tr>
-        <td><span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#1e293b;border:1px solid #38bdf8;color:#38bdf8;font-size:11px;margin-right:6px">${x.board}</span><b>${x.version}</b></td>
-        <td>${x.notes || '-'}</td>
-        <td><a href="${x.downloadUrl}" target="_blank" style="color:#4ade80;text-decoration:underline">${x.fileName || 'Download'}</a></td>
-        <td style="font-size:12px;color:#94a3b8">${x.date || ''}</td>
-        <td><button type="button" onclick="deleteOtaItem('${x.id}')" style="padding:4px 10px;border-radius:6px;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:11px">Delete</button></td>
-      </tr>
-    `).join('');
+    tbl.innerHTML = list.map(function(x){
+      return '<tr>' +
+        '<td><span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#1e293b;border:1px solid #38bdf8;color:#38bdf8;font-size:11px;margin-right:6px">' + (x.board || 'Orange Pi') + '</span><b>' + (x.version || '') + '</b></td>' +
+        '<td>' + (x.notes || '-') + '</td>' +
+        '<td><a href="' + (x.downloadUrl || '#') + '" target="_blank" style="color:#4ade80;text-decoration:underline">' + (x.fileName || 'Download') + '</a></td>' +
+        '<td style="font-size:12px;color:#94a3b8">' + (x.date || '') + '</td>' +
+        '<td><button type="button" onclick="deleteOtaItem(\'' + x.id + '\')" style="padding:4px 10px;border-radius:6px;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:11px">Delete</button></td>' +
+      '</tr>';
+    }).join('');
   } catch(e) {}
 }
 async function deleteOtaItem(id){
@@ -706,7 +709,6 @@ async function deleteOtaItem(id){
 window.renderOtaList = refreshOtaTable;
 setTimeout(refreshOtaTable, 600);
 </script>
-
 </body></html>`;
 
 http.createServer(async (req, res) => {
@@ -798,7 +800,7 @@ http.createServer(async (req, res) => {
     if (!latest) return json({ ok: true, available: false });
     const host = req.headers.host || ('kifisystem' + '.onrender.com');
     const fullUrl = latest.url.startsWith('http') ? latest.url : ('https://' + host + latest.url);
-    return json({ ok: true, available: true, id: latest.id, version: latest.version, notes: latest.notes, board: (body.board || "Orange Pi"), filename: latest.filename, url: fullUrl, created: latest.created });
+    return json({ ok: true, available: true, id: latest.id, version: latest.version, notes: latest.notes, filename: latest.filename, url: fullUrl, created: latest.created });
   }
 
   if (url === '/api/v1/heartbeat' && req.method === 'POST') {
