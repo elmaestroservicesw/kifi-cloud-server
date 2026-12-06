@@ -674,9 +674,119 @@ setInterval(load, 2500);
 })();
 </script>
 
+
+<script>
+async function refreshOtaTable(){
+  try {
+    const r = await fetch('/api/master/ota');
+    const d = await r.json();
+    const list = (d.releases || []).filter(x => !window._otaBoardFilter || window._otaBoardFilter === 'ALL' || x.board === window._otaBoardFilter);
+    const tbl = document.querySelector('#otaBoardFilters')?.parentElement?.querySelector('tbody');
+    if (!tbl) return;
+    if (list.length === 0) {
+      tbl.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px">No OTA updates published yet</td></tr>';
+      return;
+    }
+    tbl.innerHTML = list.map(x => `
+      <tr>
+        <td><span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#1e293b;border:1px solid #38bdf8;color:#38bdf8;font-size:11px;margin-right:6px">${x.board}</span><b>${x.version}</b></td>
+        <td>${x.notes || '-'}</td>
+        <td><a href="${x.downloadUrl}" target="_blank" style="color:#4ade80;text-decoration:underline">${x.fileName || 'Download'}</a></td>
+        <td style="font-size:12px;color:#94a3b8">${x.date || ''}</td>
+        <td><button type="button" onclick="deleteOtaItem('${x.id}')" style="padding:4px 10px;border-radius:6px;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:11px">Delete</button></td>
+      </tr>
+    `).join('');
+  } catch(e) {}
+}
+async function deleteOtaItem(id){
+  if (!confirm('Delete this OTA release?')) return;
+  await fetch('/api/master/ota/' + encodeURIComponent(id), { method: 'DELETE' });
+  refreshOtaTable();
+}
+window.renderOtaList = refreshOtaTable;
+setTimeout(refreshOtaTable, 600);
+</script>
+
 </body></html>`;
 
 http.createServer(async (req, res) => {
+
+  // === KIFI CLOUD OTA REPOSITORY ENGINE (PER-BOARD + FILE/URL SUPPORT) ===
+  const otaDir = require('path').join(__dirname, 'ota_files');
+  const otaMetaFile = require('path').join(otaDir, 'releases.json');
+  try { require('fs').mkdirSync(otaDir, { recursive: true }); } catch(e) {}
+  const readOtaList = () => { try { return JSON.parse(require('fs').readFileSync(otaMetaFile, 'utf8')); } catch(e) { return []; } };
+  const writeOtaList = (arr) => { try { require('fs').writeFileSync(otaMetaFile, JSON.stringify(arr, null, 2)); } catch(e) {} };
+
+  if (req.url && req.url.startsWith('/ota_files/')) {
+      const fname = require('path').basename(decodeURIComponent(req.url.split('?')[0]));
+      const fpath = require('path').join(otaDir, fname);
+      if (require('fs').existsSync(fpath)) {
+          res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="' + fname + '"' });
+          require('fs').createReadStream(fpath).pipe(res);
+          return;
+      }
+      res.writeHead(404); res.end('File not found'); return;
+  }
+
+  if (req.method === 'GET' && req.url && req.url.startsWith('/api/master/ota')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, releases: readOtaList() }));
+      return;
+  }
+
+  if (req.method === 'GET' && req.url && (req.url.startsWith('/api/ota/latest') || req.url.startsWith('/api/device/ota'))) {
+      const list = readOtaList();
+      const latest = list[0] || null;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, available: !!latest, release: latest, version: latest ? latest.version : '', downloadUrl: latest ? latest.downloadUrl : '', notes: latest ? latest.notes : '' }));
+      return;
+  }
+
+  if (req.method === 'POST' && req.url === '/api/master/ota') {
+      let body = '';
+      req.on('data', chunk => { body += chunk; if (body.length > 80 * 1024 * 1024) req.destroy(); });
+      req.on('end', () => {
+          try {
+              const data = JSON.parse(body || '{}');
+              const board = String(data.board || 'Orange Pi');
+              const version = String(data.version || '').trim();
+              const notes = String(data.notes || '').trim();
+              let downloadUrl = String(data.downloadUrl || data.url || '').trim();
+              let fileName = String(data.fileName || '').trim();
+
+              if (data.fileBase64 && fileName) {
+                  const safeName = Date.now() + '_' + fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+                  require('fs').writeFileSync(require('path').join(otaDir, safeName), Buffer.from(data.fileBase64, 'base64'));
+                  const proto = (req.headers['x-forwarded-proto'] || 'https');
+                  const host = req.headers.host || 'onrender.com';
+                  downloadUrl = proto + '://' + host + '/ota_files/' + safeName;
+              }
+
+              const list = readOtaList();
+              const item = { id: 'OTA-' + Date.now(), board, version, notes, fileName: fileName || downloadUrl, downloadUrl, date: new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) };
+              list.unshift(item);
+              writeOtaList(list);
+
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: true, release: item, releases: list }));
+          } catch (e) {
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: false, error: e.message }));
+          }
+      });
+      return;
+  }
+
+  if (req.method === 'DELETE' && req.url && req.url.startsWith('/api/master/ota/')) {
+      const delId = decodeURIComponent(req.url.split('/').pop());
+      const list = readOtaList().filter(x => x.id !== delId);
+      writeOtaList(list);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, releases: list }));
+      return;
+  }
+
   const [url] = req.url.split('?');
   res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-cloud-token'); res.setHeader('Cache-Control', 'no-store, must-revalidate');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
