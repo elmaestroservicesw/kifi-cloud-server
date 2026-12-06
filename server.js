@@ -81,36 +81,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404); res.end('Not found'); return;
   }
 
-  if (urlPath.startsWith('/tunnel/')) {
-    const parts = urlPath.split('/');
-    const licKey = parts[2] || '';
-    const subPath = '/' + parts.slice(3).join('/') + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
-    const db = loadDB();
-    const mach = Object.values(db.machines || {}).find(m => m.licenseKey === licKey || m.id === licKey);
-    if (!mach) { res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('<h3>Machine Offline or Not Bound</h3>'); return; }
-    const reqId = 'TUN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    const bodyData = req.method === 'POST' ? await parseBody(req) : null;
-    if (!db.pendingCmds[mach.id]) db.pendingCmds[mach.id] = [];
-    db.pendingCmds[mach.id].push({ type: 'tunnel', reqId, method: req.method, path: subPath || '/admin', body: bodyData, ts: Date.now() });
-    saveDB(db);
-    let waited = 0;
-    while (waited < 8000) {
-      await new Promise(r => setTimeout(r, 250)); waited += 250;
-      const cur = loadDB();
-      if (cur.tunnelRes && cur.tunnelRes[reqId]) {
-        const resp = cur.tunnelRes[reqId]; delete cur.tunnelRes[reqId]; saveDB(cur);
-        res.writeHead(resp.status || 200, { 'Content-Type': resp.contentType || 'text/html; charset=utf-8' });
-        res.end(resp.body || ''); return;
-      }
-    }
-    res.writeHead(504); res.end('Tunnel Timeout'); return;
-  }
-
-  if (req.method === 'POST' && (urlPath === '/api/v1/tunnel-res' || urlPath === '/api/tunnel-res')) {
-    const b = await parseBody(req); const db = loadDB();
-    if (b.reqId) db.tunnelRes[b.reqId] = { status: b.status || 200, contentType: b.contentType || 'text/html; charset=utf-8', body: b.body || '' };
-    saveDB(db); sendJson(res, 200, { ok: true }); return;
-  }
+  if (isOnline) { onCnt++; salesSum += (m.dailySales || 0); }
 
   if (req.method === 'GET' && (urlPath === '/api/cloud/state' || urlPath === '/api/master/state')) { sendJson(res, 200, loadDB()); return; }
 
