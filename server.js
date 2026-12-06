@@ -18,7 +18,7 @@ const MASTER_PASS  = 'kifiadmin2026';
 function defaultDB() {
   return {
     masterEmail: MASTER_EMAIL, masterPass: MASTER_PASS, radiusId: 'RAD-MASTER01',
-    billing: { mbName: '', mbNum: '', pmKey: '' },
+    billing: { price: 500, bankName: 'MariBank (SeaBank PH)', accName: 'Resty John Carl Briola', accNo: '17231845719', qrImage: '' },
     machines: {}, pendingCmds: {}, tunnelRes: {},
     licenses: [
       { key: 'KIFI-2026-NMWMX4M', owner: 'Master Unit 1', radiusId: 'RAD-MASTER01', hwid: '', status: 'active', createdAt: '2026-07-01' },
@@ -137,8 +137,14 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && urlPath === '/api/cloud/billing') {
     const b = await parseBody(req); const db = loadDB();
-    db.billing = { mbName: String(b.mbName || ''), mbNum: String(b.mbNum || ''), pmKey: String(b.pmKey || '') };
-    saveDB(db); sendJson(res, 200, { ok: true }); return;
+    db.billing = {
+      price: Number(b.price || 500),
+      bankName: String(b.bankName || 'MariBank (SeaBank PH)'),
+      accName: String(b.accName || 'Resty John Carl Briola'),
+      accNo: String(b.accNo || '17231845719'),
+      qrImage: b.qrImage !== undefined ? String(b.qrImage) : (db.billing ? db.billing.qrImage : '')
+    };
+    saveDB(db); sendJson(res, 200, { ok: true, billing: db.billing }); return;
   }
 
   if (req.method === 'POST' && urlPath === '/api/cloud/order-license') {
@@ -150,7 +156,7 @@ const server = http.createServer(async (req, res) => {
       owner: String(b.owner || 'Buyer Vendo').trim(),
       refNo: String(b.refNo || '').trim(),
       machine: String(b.owner || 'New Vendo License'),
-      amount: Number(b.amount || 1500),
+      qty: Math.max(1, Number(b.qty || 1)), radiusId: String(b.radiusId || 'RAD-MASTER01'), amount: Number(b.amount || 500),
       method: 'MariBank / QRPh (Ref: ' + String(b.refNo || 'N/A') + ')',
       status: 'pending',
       issuedKey: '',
@@ -188,7 +194,7 @@ const server = http.createServer(async (req, res) => {
           radId = 'RAD-' + crypto.randomBytes(3).toString('hex').toUpperCase();
           db.operators.push({ email: ord.email, password: crypto.randomBytes(4).toString('hex'), radiusId: radId, role: 'Operator' });
         }
-        db.licenses.unshift({ key: newKey, owner: ord.owner || ord.machine, radiusId: radId, hwid: '', status: 'active', createdAt: new Date().toISOString().slice(0, 10) });
+        const q = Math.max(1, Number(ord.qty || 1)); const keys = []; for(let i=0;i<q;i++){ const k = i===0 ? newKey : ('KIFI-2026-' + crypto.randomBytes(4).toString('hex').toUpperCase()); keys.push(k); db.licenses.unshift({ key: k, owner: ord.owner || ord.machine, radiusId: radId, hwid: '', status: 'active', createdAt: new Date().toISOString().slice(0, 10) }); } ord.issuedKey = keys.join(', ');
         ord.issuedKey = newKey;
         try {
           if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASS && ord.email) {

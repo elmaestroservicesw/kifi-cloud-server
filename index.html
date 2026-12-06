@@ -80,6 +80,7 @@
       <button class="nav-btn active" data-tab="dashboard">📊 Dashboard</button>
       <button class="nav-btn" data-tab="machines">🖥️ Machines</button>
       <button class="nav-btn" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
+      <button class="nav-btn" data-tab="buy">🛒 Buy License</button>
       <button class="nav-btn" data-tab="payments">💳 Payments & MariBank</button>
       <button class="nav-btn" data-tab="operators">👥 Operators & RADIUS IDs</button>
       <button class="nav-btn" data-tab="ota">🚀 OTA Updates</button>
@@ -112,11 +113,57 @@
     <div class="card"><h3>Issued License Keys</h3><div style="overflow-x:auto"><table><thead><tr><th>License Key</th><th>Owner</th><th>Bound HWID</th><th>Status</th><th>Actions</th></tr></thead><tbody id="tbLicenses"></tbody></table></div></div>
   </section>
 
+    <section id="pane-buy" class="tab-pane">
+    <div class="page-title">Buy 1:1 Lifetime License (MariBank QRPh)</div>
+    <div class="card" style="max-width:680px">
+      <h3>Step 1: Scan MariBank QR Code or Transfer</h3>
+      <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
+        <div id="buyQrPreviewBox" style="width:150px;height:150px;background:#1e293b;border:1px solid #334155;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#94a3b8;font-size:12px">No QR Uploaded</div>
+        <div style="line-height:1.8;font-size:13.5px">
+          <div>Bank: <b id="dispBankName" style="color:#facc15">MariBank (SeaBank PH)</b></div>
+          <div>Account Name: <b id="dispAccName">Resty John Carl Briola</b></div>
+          <div>Account No.: <b id="dispAccNo" style="color:#4ade80">17231845719</b></div>
+          <div>License Price: <b style="color:#facc15">₱<span id="dispLicPrice">500</span> / unit</b></div>
+        </div>
+      </div>
+      <h3>Step 2: Submit Payment Proof</h3>
+      <div class="form-grid">
+        <div><label>Your Gmail (Receives License Key)</label><input id="bPageEmail" placeholder="buyer@gmail.com"></div>
+        <div><label>Operator / Shop Name</label><input id="bPageOwner" placeholder="e.g. Juan Vendo"></div>
+        <div><label>Quantity</label><input id="bPageQty" type="number" value="1" min="1"></div>
+        <div><label>MariBank / InstaPay Reference No.</label><input id="bPageRef" placeholder="Enter Reference No."></div>
+      </div>
+      <button class="btn btn-green" data-action="submit-buy-page">Submit Payment Proof</button>
+      <span id="bPageMsg" style="margin-left:12px;font-size:12.5px;color:#4ade80"></span>
+    </div>
+  </section>
+
   <section id="pane-payments" class="tab-pane">
-    <div class="page-title">Payments & MariBank Auto-Settlement</div>
-    <div class="kpi-grid"><div class="card"><div class="kpi-label">Total E-Wallet Settled</div><div class="kpi-val" style="color:#4ade80" id="kpiMbSettled">₱0.00</div></div><div class="card"><div class="kpi-label">MariBank Auto-Payout Status</div><div class="kpi-val" style="font-size:18px;color:#facc15" id="kpiMbStatus">Not Configured</div></div></div>
-    <div class="card"><h3>MariBank / QRPh Auto-Settlement Configuration</h3><div class="form-grid"><div><label>MariBank Account Name</label><input id="mbAccName"></div><div><label>MariBank Account Number</label><input id="mbAccNum"></div><div><label>PayMongo Secret Key</label><input id="mbPmKey" type="password"></div><div><label>PayMongo Webhook URL</label><input readonly value="https://onrender.com" style="color:#4ade80"></div></div><button class="btn btn-gold" data-action="save-maribank">Save MariBank Settings</button><span id="mbMsg" style="margin-left:12px;font-size:12.5px;color:#4ade80"></span></div>
-    <div class="card"><h3>E-Wallet Orders & Verification</h3><div style="overflow-x:auto"><table><thead><tr><th>Ref ID</th><th>Machine</th><th>Amount</th><th>Method</th><th>Date</th><th>Actions</th></tr></thead><tbody id="tbPayments"></tbody></table></div></div>
+    <div class="page-title">Payments & MariBank Settings</div>
+    <div class="card">
+      <div class="form-grid">
+        <div><label>License Price (₱)</label><input id="mbPrice" type="number" value="500"></div>
+        <div><label>Bank Name</label><input id="mbBankName" value="MariBank (SeaBank PH)"></div>
+        <div><label>Account Name</label><input id="mbAccName" value="Resty John Carl Briola"></div>
+        <div><label>MariBank Account No.</label><input id="mbAccNo" value="17231845719"></div>
+      </div>
+      <div style="margin-bottom:14px">
+        <label>Upload MariBank QR Code Image (PNG / JPG Screenshot)</label>
+        <input type="file" id="mbQrFile" accept="image/*" style="max-width:420px">
+        <div style="margin-top:10px"><img id="mbQrImg" src="" style="display:none;width:110px;height:110px;object-fit:cover;border-radius:8px;border:1px solid #334155"></div>
+      </div>
+      <button class="btn btn-green" data-action="save-maribank-qr">Save MariBank Settings</button>
+      <span id="mbMsg" style="margin-left:12px;font-size:12.5px;color:#4ade80"></span>
+    </div>
+    <div class="card">
+      <h3>Buyer Payment Requests</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Buyer / RADIUS ID</th><th>Method / Ref</th><th>Qty / Total</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="tbPayments"><tr><td colspan="5" style="text-align:center;color:#64748b">No orders yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
   <section id="pane-operators" class="tab-pane">
@@ -186,7 +233,23 @@
   async function loadState() {
     try {
       const r = await fetch('/api/cloud/state?t=' + Date.now()); const d = await r.json();
+      
       if (d.billing) {
+        const pEl = document.getElementById('mbPrice'), bEl = document.getElementById('mbBankName'), nEl = document.getElementById('mbAccName'), aEl = document.getElementById('mbAccNo'), qImg = document.getElementById('mbQrImg');
+        if (pEl && document.activeElement !== pEl) pEl.value = d.billing.price || 500;
+        if (bEl && document.activeElement !== bEl) bEl.value = d.billing.bankName || 'MariBank (SeaBank PH)';
+        if (nEl && document.activeElement !== nEl) nEl.value = d.billing.accName || 'Resty John Carl Briola';
+        if (aEl && document.activeElement !== aEl) aEl.value = d.billing.accNo || '17231845719';
+        if (qImg && d.billing.qrImage) { qImg.src = d.billing.qrImage; qImg.style.display = 'block'; }
+        const dBank = document.getElementById('dispBankName'), dName = document.getElementById('dispAccName'), dNo = document.getElementById('dispAccNo'), dPr = document.getElementById('dispLicPrice'), bBox = document.getElementById('buyQrPreviewBox');
+        if (dBank) dBank.textContent = d.billing.bankName || 'MariBank (SeaBank PH)';
+        if (dName) dName.textContent = d.billing.accName || 'Resty John Carl Briola';
+        if (dNo) dNo.textContent = d.billing.accNo || '17231845719';
+        if (dPr) dPr.textContent = d.billing.price || 500;
+        if (bBox && d.billing.qrImage) bBox.innerHTML = '<img src="' + d.billing.qrImage + '" style="width:100%;height:100%;object-fit:cover">';
+      }
+
+      if (false && d.billing) {
         const elN = document.getElementById('mbAccName'), elA = document.getElementById('mbAccNum'), elK = document.getElementById('mbPmKey'), elS = document.getElementById('kpiMbStatus');
         if (elN && !elN.value && d.billing.mbName) elN.value = d.billing.mbName;
         if (elA && !elA.value && d.billing.mbNum) elA.value = d.billing.mbNum;
@@ -204,8 +267,8 @@
       document.getElementById('tbMachines').innerHTML = machines.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#64748b">No machines connected yet</td></tr>' :
         machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td style="font-size:12px;color:#94a3b8">${m.hwid||'-'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">● Online</span>':'<span class="badge b-red">● Offline</span>'}</td><td>₱${Number(m.todaySales||0).toFixed(2)}</td><td><a href="/tunnel/${encodeURIComponent(m.licenseKey||m.id)}/admin" target="_blank" class="btn-sm btn-green">Remote</a><button class="btn-sm btn-blue" data-push-ota="${m.id}">Push OTA</button><button class="btn-sm btn-gold" data-reset-admin="${m.id}">Reset Admin Pass</button><button class="btn-sm btn-gray" data-cmd-machine="${m.id}">Terminal</button></td></tr>`).join('');
       document.getElementById('tbLicenses').innerHTML = (d.licenses || []).map(l => `<tr><td style="color:#facc15"><b>${l.key}</b></td><td>${l.owner||'-'}</td><td style="font-size:12px;color:#94a3b8">${l.hwid||'Unbound (Ready)'}</td><td><span class="badge ${l.status==='active'?'b-green':'b-red'}">${l.status}</span></td><td><button class="btn-sm btn-blue" data-reissue-lic="${l.key}">Re-Issue</button><button class="btn-sm btn-gold" data-transfer-lic="${l.key}">Transfer</button><button class="btn-sm btn-gray" data-revoke-lic="${l.key}">Revoke</button><button class="btn-sm btn-red" data-del-lic="${l.key}">Del</button></td></tr>`).join('');
-      document.getElementById('tbPayments').innerHTML = (d.payments || []).length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#64748b">No payment orders yet</td></tr>' :
-        d.payments.map(p => `<tr><td><b>${p.id}</b></td><td>${p.machine||'-'}</td><td style="color:#4ade80">₱${Number(p.amount||0).toFixed(2)}</td><td>${p.method||'MariBank'}</td><td style="font-size:12px;color:#94a3b8">${p.date||''}</td><td>${p.status==='pending'?`<button class="btn-sm btn-green" data-verify-pay="${p.id}">Confirm & Issue License</button><button class="btn-sm btn-red" data-reject-pay="${p.id}">Reject</button>`:`<span class="badge b-green">${p.status||'Paid'}</span>`}</td></tr>`).join('');
+      document.getElementById('tbPayments').innerHTML = (d.payments || []).length === 0 ? '<tr><td colspan="5" style="text-align:center;color:#64748b">No orders yet</td></tr>' :
+        d.payments.map(p => `<tr><td><b>${p.owner||p.email||'Buyer'}</b><br><span style="font-size:11px;color:#94a3b8">${p.email||''} • ${p.radiusId||'RAD-MASTER01'}</span></td><td>${p.method||'MariBank'}</td><td><b>${p.qty||1}x</b> • <span style="color:#4ade80">₱${Number(p.amount||0).toFixed(2)}</span></td><td>${p.status==='pending'?'<span class="badge" style="background:#eab308;color:#000">Pending</span>':`<span class="badge b-green">${p.status} (${p.issuedKey||''})</span>`}</td><td>${p.status==='pending'?`<button class="btn-sm btn-green" data-verify-pay="${p.id}">Confirm & Issue License</button><button class="btn-sm btn-red" data-reject-pay="${p.id}">Reject</button>`:'-'}</td></tr>`).join('');
       document.getElementById('tbOperators').innerHTML = (d.operators || []).map(o => `<tr><td>${o.email}</td><td style="color:#facc15"><b>${o.radiusId}</b></td><td>${o.role}</td><td>${(d.licenses||[]).filter(l=>l.radiusId===o.radiusId).length}</td></tr>`).join('');
       document.getElementById('tbVouchers').innerHTML = (d.vouchers || []).map(v => `<tr><td style="color:#facc15"><b>${v.code}</b></td><td>${v.minutes} mins</td><td>${v.radiusId}</td><td><span class="badge ${v.used?'b-red':'b-green'}">${v.used?'Used':'Available'}</span></td><td><button class="btn-sm btn-red" data-del-vouch="${v.code}">Del</button></td></tr>`).join('');
     } catch (e) {}
@@ -223,7 +286,20 @@
       else if (act === 'gen-license') { await fetch('/api/cloud/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', owner: document.getElementById('licOwnerInp').value.trim() || 'Vendo Unit', radiusId: document.getElementById('licRadInp').value.trim() || 'RAD-MASTER01' }) }); document.getElementById('licOwnerInp').value = ''; loadState(); }
       else if (act === 'close-transfer') { document.getElementById('transferModal').style.display = 'none'; }
       else if (act === 'confirm-transfer') { await fetch('/api/cloud/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transfer', key: transferTargetKey, radiusId: document.getElementById('trRadInp').value.trim(), owner: document.getElementById('trOwnerInp').value.trim() }) }); document.getElementById('transferModal').style.display = 'none'; loadState(); }
-      else if (act === 'save-maribank') { await fetch('/api/cloud/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mbName: document.getElementById('mbAccName').value.trim(), mbNum: document.getElementById('mbAccNum').value.trim(), pmKey: document.getElementById('mbPmKey').value.trim() }) }); document.getElementById('mbMsg').textContent = '✅ Saved!'; loadState(); }
+      else if (act === 'save-maribank-qr') {
+        const fInp = document.getElementById('mbQrFile');
+        let qrData = undefined;
+        if (fInp && fInp.files && fInp.files[0]) {
+          qrData = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result)); rd.onerror = rej; rd.readAsDataURL(fInp.files[0]); });
+        }
+        await fetch('/api/cloud/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ price: Number(document.getElementById('mbPrice').value || 500), bankName: document.getElementById('mbBankName').value.trim(), accName: document.getElementById('mbAccName').value.trim(), accNo: document.getElementById('mbAccNo').value.trim(), qrImage: qrData }) });
+        document.getElementById('mbMsg').textContent = '✅ MariBank Settings & QR Saved!'; loadState();
+      } else if (act === 'submit-buy-page') {
+        const qty = Math.max(1, Number(document.getElementById('bPageQty').value || 1));
+        const unitP = Number(document.getElementById('dispLicPrice').textContent || 500);
+        const r = await fetch('/api/cloud/order-license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('bPageEmail').value.trim(), owner: document.getElementById('bPageOwner').value.trim(), qty: qty, amount: qty * unitP, refNo: document.getElementById('bPageRef').value.trim() }) });
+        if (r.ok) { document.getElementById('bPageMsg').textContent = '✅ Payment proof submitted! Master notified via Gmail.'; document.getElementById('bPageRef').value = ''; loadState(); }
+      } else if (act === 'save-maribank') { await fetch('/api/cloud/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mbName: document.getElementById('mbAccName').value.trim(), mbNum: document.getElementById('mbAccNum').value.trim(), pmKey: document.getElementById('mbPmKey').value.trim() }) }); document.getElementById('mbMsg').textContent = '✅ Saved!'; loadState(); }
       else if (act === 'publish-ota') { publishOta(); }
       else if (act === 'gen-vouchers') { await fetch('/api/cloud/vouchers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', minutes: Number(document.getElementById('vMin').value || 60), qty: Number(document.getElementById('vQty').value || 5) }) }); loadState(); }
       else if (act === 'update-pass') { const pass = document.getElementById('accNewPass').value.trim(); if (pass) { await fetch('/api/cloud/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass }) }); document.getElementById('accNewPass').value = ''; document.getElementById('accMsg').textContent = '✅ Updated!'; } }
