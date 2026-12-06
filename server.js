@@ -372,7 +372,7 @@ const HTML_APP = `<!DOCTYPE html>
         '<td>' + (x.notes || '-') + '</td>' +
         '<td><a href="' + (x.downloadUrl || '#') + '" target="_blank" style="color:#4ade80;text-decoration:underline">' + (x.fileName || 'Download') + '</a></td>' +
         '<td style="font-size:12px;color:#94a3b8">' + (x.date || '') + '</td>' +
-        '<td><button class="btn btn-red" onclick="delOta(\'' + x.id + '\')">Delete</button></td>' +
+        '<td><button class="btn btn-red" data-del-ota="' + x.id + '">Delete</button></td>' +
       '</tr>'
     ).join('');
   }
@@ -468,7 +468,15 @@ const HTML_APP = `<!DOCTYPE html>
     });
     if (r.ok) {
       document.getElementById('licOwnerInp').value = '';
-      loadState();
+      
+  document.addEventListener('click', function(e) {
+    const delBtn = e.target.closest('[data-del-ota]');
+    if (delBtn) { delOta(delBtn.getAttribute('data-del-ota')); return; }
+    const rstBtn = e.target.closest('[data-reset-hwid]');
+    if (rstBtn) { resetHwid(rstBtn.getAttribute('data-reset-hwid')); return; }
+  });
+
+  loadState();
     }
   }
 
@@ -581,7 +589,7 @@ const HTML_APP = `<!DOCTYPE html>
           '<td>' + (l.owner || '-') + '</td>' +
           '<td style="font-size:12px;color:#94a3b8">' + (l.hwid || 'Unbound (Ready)') + '</td>' +
           '<td><span class="badge ' + (l.status === 'active' ? 'b-green' : 'b-red') + '">' + l.status + '</span></td>' +
-          '<td><button class="btn btn-blue" onclick="resetHwid(\'' + l.key + '\')">Reset HWID</button></td>' +
+          '<td><button class="btn btn-blue" data-reset-hwid="' + l.key + '">Reset HWID</button></td>' +
         '</tr>'
       ).join('');
 
