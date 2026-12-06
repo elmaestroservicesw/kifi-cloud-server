@@ -619,9 +619,12 @@ setInterval(load, 2500);
 
 
 
+
+
+
 <script>
 (function(){
-  window._otaBoardFilter = 'ALL';
+  window._otaBoardFilter = window._otaBoardFilter || 'ALL';
 
   window.filterOtaBoard = function(board, btn) {
     window._otaBoardFilter = board;
@@ -638,14 +641,14 @@ setInterval(load, 2500);
     window.renderOtaList();
   };
 
-  function getOtaTbody() {
-    var el = document.getElementById('kifiOtaBody');
-    if (el && document.body.contains(el)) return el;
-    var cells = document.querySelectorAll('td, div');
-    for (var i = 0; i < cells.length; i++) {
-      var txt = (cells[i].textContent || '').trim();
-      if (txt === 'Loading OTA releases...' || txt === 'No OTA updates published for this board yet') {
-        var tb = cells[i].closest('tbody') || cells[i].parentElement;
+  function findOtaTableBody() {
+    var byId = document.getElementById('kifiOtaBody');
+    if (byId && document.body.contains(byId)) return byId;
+    var nodes = document.querySelectorAll('td, div, p, span');
+    for (var i = 0; i < nodes.length; i++) {
+      var t = (nodes[i].textContent || '').trim();
+      if (t === 'Loading OTA releases...' || t === 'No OTA updates published yet' || t === 'No OTA updates published for this board yet') {
+        var tb = nodes[i].closest('tbody') || nodes[i].parentElement;
         if (tb) { tb.id = 'kifiOtaBody'; return tb; }
       }
     }
@@ -653,8 +656,9 @@ setInterval(load, 2500);
   }
 
   window.renderOtaList = async function() {
-    var tb = getOtaTbody();
+    var tb = findOtaTableBody();
     if (!tb) return;
+
     var serverList = [];
     try {
       var res = await fetch('/api/master/ota?t=' + Date.now());
@@ -662,7 +666,6 @@ setInterval(load, 2500);
       if (Array.isArray(data.releases)) serverList = data.releases;
     } catch (e) {}
 
-    // Merge with localStorage backup so Render restarts never wipe your list
     var localList = [];
     try { localList = JSON.parse(localStorage.getItem('kifi_ota_backup') || '[]'); } catch (e) {}
     var merged = serverList.length > 0 ? serverList : localList;
@@ -682,88 +685,95 @@ setInterval(load, 2500);
     tb.innerHTML = filtered.map(function(x) {
       var bTag = '<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#1e293b;border:1px solid #38bdf8;color:#38bdf8;font-size:11px;margin-right:6px">' + (x.board || 'Orange Pi') + '</span>';
       var fLink = '<a href="' + (x.downloadUrl || '#') + '" target="_blank" style="color:#4ade80;text-decoration:underline">' + (x.fileName || 'Download Package') + '</a>';
-      var dBtn = '<button type="button" onclick="window.deleteOtaRelease(\'' + x.id + '\')" style="padding:4px 10px;border-radius:6px;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:11px;font-weight:700">Delete</button>';
+      var dBtn = '<button type="button" data-del-ota="' + x.id + '" style="padding:4px 10px;border-radius:6px;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:11px;font-weight:700">Delete</button>';
       return '<tr><td>' + bTag + '<b>' + (x.version || '') + '</b></td><td>' + (x.notes || '-') + '</td><td>' + fLink + '</td><td style="font-size:12px;color:#94a3b8">' + (x.date || '') + '</td><td>' + dBtn + '</td></tr>';
     }).join('');
   };
 
-  window.deleteOtaRelease = async function(id) {
-    if (!confirm('Delete this OTA release?')) return;
-    try { await fetch('/api/master/ota/' + encodeURIComponent(id), { method: 'DELETE' }); } catch (e) {}
-    try {
-      var localList = JSON.parse(localStorage.getItem('kifi_ota_backup') || '[]').filter(function(x) { return x.id !== id; });
-      localStorage.setItem('kifi_ota_backup', JSON.stringify(localList));
-    } catch (e) {}
-    window.renderOtaList();
-  };
-
-  var btn = document.getElementById('btnPublishOta');
-  if (btn) {
-    var freshBtn = btn.cloneNode(true);
-    btn.parentNode.replaceChild(freshBtn, btn);
-    freshBtn.addEventListener('click', async function() {
-      var statusEl = document.getElementById('otaUploadStatus');
-      var board = (document.getElementById('otaBoard') || {}).value || 'Orange Pi';
-      var verInput = document.getElementById('otaVersion') || document.getElementById('otaVer') || document.querySelector('input[placeholder*="v3.1.0"]');
-      var version = verInput ? verInput.value.trim() : '';
-      var notes = ((document.getElementById('otaNotes') || {}).value || '').trim();
-      var fileInp = document.getElementById('otaFileInp');
-      var urlInp = document.getElementById('otaUrlInp');
-      var urlVal = urlInp ? urlInp.value.trim() : '';
-
-      if (!version) { alert('Please enter a Version Tag (e.g., v1.0.0.0)'); return; }
-      if ((!fileInp || !fileInp.files || !fileInp.files[0]) && !urlVal) {
-        alert('Please choose an OTA file (.tar.gz / .zip) in Option A or paste a URL in Option B.');
-        return;
-      }
-
-      freshBtn.disabled = true;
-      if (statusEl) statusEl.textContent = '⏳ Publishing OTA release...';
-
+  // Delegated click listener so Publish & Delete ALWAYS work even after dynamic tab re-renders!
+  document.addEventListener('click', async function(ev) {
+    var delBtn = ev.target && ev.target.closest ? ev.target.closest('[data-del-ota]') : null;
+    if (delBtn) {
+      var id = delBtn.getAttribute('data-del-ota');
+      if (!confirm('Delete this OTA release?')) return;
+      try { await fetch('/api/master/ota/' + encodeURIComponent(id), { method: 'DELETE' }); } catch (e) {}
       try {
-        var fileName = '';
-        var fileBase64 = '';
-        if (fileInp && fileInp.files && fileInp.files[0]) {
-          var f = fileInp.files[0];
-          fileName = f.name;
-          fileBase64 = await new Promise(function(resolve, reject) {
-            var reader = new FileReader();
-            reader.onload = function() { resolve(String(reader.result).split(',')[1] || ''); };
-            reader.onerror = reject;
-            reader.readAsDataURL(f);
-          });
-        }
+        var loc = JSON.parse(localStorage.getItem('kifi_ota_backup') || '[]').filter(function(x) { return x.id !== id; });
+        localStorage.setItem('kifi_ota_backup', JSON.stringify(loc));
+      } catch (e) {}
+      window.renderOtaList();
+      return;
+    }
 
-        var res = await fetch('/api/master/ota', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ board: board, version: version, notes: notes, fileName: fileName, fileBase64: fileBase64, downloadUrl: urlVal, url: urlVal })
+    var pubBtn = ev.target && ev.target.closest ? ev.target.closest('#btnPublishOta') : null;
+    if (!pubBtn) return;
+
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    var statusEl = document.getElementById('otaUploadStatus');
+    var board = (document.getElementById('otaBoard') || {}).value || 'Orange Pi';
+    var verInput = document.getElementById('otaVersion') || document.getElementById('otaVer') || document.querySelector('input[placeholder*="v3.1.0"]');
+    var version = verInput ? verInput.value.trim() : '';
+    var notesInput = document.getElementById('otaNotes') || document.querySelector('input[placeholder*="Faster coin"]');
+    var notes = notesInput ? notesInput.value.trim() : '';
+    var fileInp = document.getElementById('otaFileInp') || document.querySelector('input[type="file"]');
+    var urlInp = document.getElementById('otaUrlInp') || document.querySelector('input[placeholder*="github.com"]');
+    var urlVal = urlInp ? urlInp.value.trim() : '';
+
+    if (!version) { alert('Please enter a Version Tag (e.g., v1.0.0.0)'); return; }
+    if ((!fileInp || !fileInp.files || !fileInp.files[0]) && !urlVal) {
+      alert('Please choose an OTA file (.tar.gz / .zip) in Option A or paste a URL in Option B.');
+      return;
+    }
+
+    var origText = pubBtn.innerHTML;
+    pubBtn.disabled = true;
+    pubBtn.innerHTML = '⏳ Publishing...';
+    if (statusEl) statusEl.textContent = '⏳ Uploading & publishing OTA release...';
+
+    try {
+      var fileName = '';
+      var fileBase64 = '';
+      if (fileInp && fileInp.files && fileInp.files[0]) {
+        var f = fileInp.files[0];
+        fileName = f.name;
+        fileBase64 = await new Promise(function(resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function() { resolve(String(reader.result).split(',')[1] || ''); };
+          reader.onerror = reject;
+          reader.readAsDataURL(f);
         });
-        var data = await res.json();
-        if (res.ok && data.ok) {
-          if (Array.isArray(data.releases)) {
-            try { localStorage.setItem('kifi_ota_backup', JSON.stringify(data.releases)); } catch (e) {}
-          }
-          if (statusEl) statusEl.textContent = '✅ Published ' + version + ' (' + board + ')!';
-          if (verInput) verInput.value = '';
-          if (fileInp) fileInp.value = '';
-          if (urlInp) urlInp.value = '';
-          window.renderOtaList();
-        } else {
-          if (statusEl) statusEl.textContent = '❌ Error: ' + (data.error || 'Publish failed');
-          alert('Publish failed: ' + (data.error || 'Unknown error'));
-        }
-      } catch (err) {
-        if (statusEl) statusEl.textContent = '❌ Error: ' + err.message;
-        alert('Upload error: ' + err.message);
-      } finally {
-        freshBtn.disabled = false;
       }
-    });
-  }
 
-  setTimeout(window.renderOtaList, 300);
-  setInterval(window.renderOtaList, 3000);
+      var res = await fetch('/api/master/ota', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board: board, version: version, notes: notes, fileName: fileName, fileBase64: fileBase64, downloadUrl: urlVal, url: urlVal })
+      });
+      var data = await res.json();
+      if (res.ok && data.ok) {
+        if (Array.isArray(data.releases)) {
+          try { localStorage.setItem('kifi_ota_backup', JSON.stringify(data.releases)); } catch (e) {}
+        }
+        if (statusEl) statusEl.textContent = '✅ Published ' + version + ' (' + board + ')!';
+        if (verInput) verInput.value = '';
+        if (notesInput) notesInput.value = '';
+        if (fileInp) fileInp.value = '';
+        if (urlInp) urlInp.value = '';
+        window.renderOtaList();
+      } else {
+        alert('Publish failed: ' + (data.error || 'Unknown server error'));
+      }
+    } catch (err) {
+      alert('Upload error: ' + err.message);
+    } finally {
+      pubBtn.disabled = false;
+      pubBtn.innerHTML = origText;
+    }
+  }, true);
+
+  setInterval(window.renderOtaList, 1500);
 })();
 </script>
 
