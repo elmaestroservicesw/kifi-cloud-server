@@ -46,11 +46,24 @@
   <div class="brand"><span class="brand-badge">KiFi</span> System Cloud</div>
   <div style="margin-bottom:10px"><label>Gmail Address</label><input id="authEmail" value="restybriola@gmail.com"></div>
   <div style="margin-bottom:14px"><label>Password</label><input id="authPass" type="password" placeholder="Enter password"></div>
-  <button class="btn btn-gold" style="width:100%;margin-bottom:8px" data-action="login">SIGN IN</button>
+  <button class="btn btn-gold" style="width:100%;margin-bottom:8px" data-action="login">SIGN IN</button><button class="btn btn-green" style="width:100%;margin-bottom:8px" data-action="open-buy">💳 Buy License via MariBank</button>
   <div style="display:flex;gap:8px"><button class="btn btn-gray" style="flex:1" data-action="register">Create Account</button><button class="btn btn-blue" style="flex:1" data-action="forgot">Forgot Password?</button></div>
   <p id="authMsg" style="color:#facc15;font-size:12px;margin-top:10px"></p>
 </div></div>
 
+<div id="buyModal" class="modal-bg"><div class="modal-box">
+  <h3>Buy 1:1 Lifetime License via MariBank</h3>
+  <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">Send payment to MariBank: <b id="mbPayTarget" style="color:#facc15">Resty Briola</b></p>
+  <div style="margin-bottom:8px"><label>Your Gmail (Where license will be sent)</label><input id="buyEmail" placeholder="buyer@gmail.com"></div>
+  <div style="margin-bottom:8px"><label>Vendo / Operator Name</label><input id="buyOwner" placeholder="e.g. Juan Vendo"></div>
+  <div style="margin-bottom:8px"><label>Amount (PHP)</label><input id="buyAmt" type="number" value="1500"></div>
+  <div style="margin-bottom:12px"><label>MariBank / InstaPay Reference No.</label><input id="buyRef" placeholder="Enter Reference Number"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button class="btn btn-gray" data-action="close-buy">Cancel</button>
+    <button class="btn btn-green" data-action="submit-buy">Submit Payment Proof</button>
+  </div>
+  <p id="buyMsg" style="color:#4ade80;font-size:12px;margin-top:8px"></p>
+</div></div>
 <div id="transferModal" class="modal-bg"><div class="modal-box">
   <h3>Transfer License via RADIUS ID</h3>
   <p style="font-size:12px;color:#94a3b8;margin-bottom:12px">License Key: <b id="trKeyLabel" style="color:#facc15"></b></p>
@@ -192,7 +205,7 @@
         machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td style="font-size:12px;color:#94a3b8">${m.hwid||'-'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">● Online</span>':'<span class="badge b-red">● Offline</span>'}</td><td>₱${Number(m.todaySales||0).toFixed(2)}</td><td><a href="/tunnel/${encodeURIComponent(m.licenseKey||m.id)}/admin" target="_blank" class="btn-sm btn-green">Remote</a><button class="btn-sm btn-blue" data-push-ota="${m.id}">Push OTA</button><button class="btn-sm btn-gold" data-reset-admin="${m.id}">Reset Admin Pass</button><button class="btn-sm btn-gray" data-cmd-machine="${m.id}">Terminal</button></td></tr>`).join('');
       document.getElementById('tbLicenses').innerHTML = (d.licenses || []).map(l => `<tr><td style="color:#facc15"><b>${l.key}</b></td><td>${l.owner||'-'}</td><td style="font-size:12px;color:#94a3b8">${l.hwid||'Unbound (Ready)'}</td><td><span class="badge ${l.status==='active'?'b-green':'b-red'}">${l.status}</span></td><td><button class="btn-sm btn-blue" data-reissue-lic="${l.key}">Re-Issue</button><button class="btn-sm btn-gold" data-transfer-lic="${l.key}">Transfer</button><button class="btn-sm btn-gray" data-revoke-lic="${l.key}">Revoke</button><button class="btn-sm btn-red" data-del-lic="${l.key}">Del</button></td></tr>`).join('');
       document.getElementById('tbPayments').innerHTML = (d.payments || []).length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#64748b">No payment orders yet</td></tr>' :
-        d.payments.map(p => `<tr><td><b>${p.id}</b></td><td>${p.machine||'-'}</td><td style="color:#4ade80">₱${Number(p.amount||0).toFixed(2)}</td><td>${p.method||'MariBank'}</td><td style="font-size:12px;color:#94a3b8">${p.date||''}</td><td>${p.status==='pending'?`<button class="btn-sm btn-green" data-verify-pay="${p.id}">Verify Paid</button><button class="btn-sm btn-red" data-reject-pay="${p.id}">Reject</button>`:`<span class="badge b-green">${p.status||'Paid'}</span>`}</td></tr>`).join('');
+        d.payments.map(p => `<tr><td><b>${p.id}</b></td><td>${p.machine||'-'}</td><td style="color:#4ade80">₱${Number(p.amount||0).toFixed(2)}</td><td>${p.method||'MariBank'}</td><td style="font-size:12px;color:#94a3b8">${p.date||''}</td><td>${p.status==='pending'?`<button class="btn-sm btn-green" data-verify-pay="${p.id}">Confirm & Issue License</button><button class="btn-sm btn-red" data-reject-pay="${p.id}">Reject</button>`:`<span class="badge b-green">${p.status||'Paid'}</span>`}</td></tr>`).join('');
       document.getElementById('tbOperators').innerHTML = (d.operators || []).map(o => `<tr><td>${o.email}</td><td style="color:#facc15"><b>${o.radiusId}</b></td><td>${o.role}</td><td>${(d.licenses||[]).filter(l=>l.radiusId===o.radiusId).length}</td></tr>`).join('');
       document.getElementById('tbVouchers').innerHTML = (d.vouchers || []).map(v => `<tr><td style="color:#facc15"><b>${v.code}</b></td><td>${v.minutes} mins</td><td>${v.radiusId}</td><td><span class="badge ${v.used?'b-red':'b-green'}">${v.used?'Used':'Available'}</span></td><td><button class="btn-sm btn-red" data-del-vouch="${v.code}">Del</button></td></tr>`).join('');
     } catch (e) {}
