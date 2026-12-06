@@ -259,30 +259,85 @@ const HTML_APP = `<!DOCTYPE html>
 
   <!-- 4. PAYMENTS -->
   <section id="pane-payments" class="tab-pane">
-    <div class="page-title">Payments & MariBank Auto-Settlement</div>
+<div id="myRadiusId" style="color:#facc15;font-weight:900;font-family:monospace;font-size:13px;">RAD-000000</div></div>
+    <button type="button" class="btn btn-gld" id="btnCopyRad" style="padding:4px 8px;font-size:10px;">Copy</button>
+  </div>
+  <button type="button" class="nav act" data-tab="dash"><span>📊 Dashboard</span></button>
+  <button type="button" class="nav" data-tab="machines"><span>🖥️ Machines</span></button>
+  <button type="button" class="nav" data-tab="licenses"><span>🔑 Licenses (1:1 Lock)</span></button>
+  <button type="button" class="nav operator-only" data-tab="buy"><span>🛒 Buy License</span></button>
+  <button type="button" class="nav master-only" data-tab="billing" style="display:none;"><span>💳 Payments &amp; MariBank</span><span id="pendBadge" style="display:none;background:#ef4444;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:900;">0</span></button>
+  <button type="button" class="nav master-only" data-tab="operators" style="display:none;"><span>👥 Operators &amp; RADIUS IDs</span></button>
+  <button type="button" class="nav master-only" data-tab="ota" style="display:none;"><span>🚀 OTA Updates</span></button>
+  <button type="button" class="nav master-only" data-tab="vouchers" style="display:none;"><span>🎟️ Fleet Vouchers</span></button>
+  <button type="button" class="nav" data-tab="account"><span>⚙️ Account &amp; Security</span></button>
+  <div style="margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);">
+    <div id="loggedUserLbl" style="font-size:11px;color:#9ca3af;margin-bottom:8px;text-align:center;">Logged in</div>
+    <button type="button" class="btn btn-red" id="btnCloudLogout" style="width:100%;">🚪 Logout</button>
+  </div>
+</aside>
 
-    <div class="card">
-      <h3>MariBank / QRPh Auto-Settlement Configuration</h3>
-      <p style="font-size:12.5px;color:#94a3b8;margin-bottom:14px">All GCash, Maya, and QRPh e-wallet payments from your bound vendo machines settle automatically to your linked MariBank account.</p>
-      <div class="form-grid">
-        <div><label>MariBank Account Name</label><input id="mbAccName" placeholder="e.g. Resty Briola"></div>
-        <div><label>MariBank Account Number</label><input id="mbAccNum" placeholder="e.g. 1234-5678-9012"></div>
-        <div><label>PayMongo Secret Key (Live / Test)</label><input id="mbPmKey" type="password" placeholder="sk_live_..."></div>
-        <div><label>Webhook Endpoint URL (Paste in PayMongo)</label><input readonly value="https://onrender.com" style="color:#4ade80"></div>
-      </div>
-      <button class="btn btn-gold" data-action="save-maribank">Save MariBank & Billing Settings</button>
-      <span id="mbMsg" style="margin-left:12px;font-size:12.5px;color:#4ade80"></span>
+<main class="main">
+  <div id="masterPayBanner" style="display:none;background:linear-gradient(90deg,#422006,#181922);border:1px solid #facc15;border-radius:14px;padding:14px 18px;margin-bottom:16px;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+    <div><div style="color:#facc15;font-weight:900;font-size:14px;">🔔 New License Payment Request!</div><div id="masterPayText" style="font-size:12px;color:#e4e4e7;margin-top:2px;"></div></div>
+    <div style="display:flex;gap:8px;"><button type="button" class="btn btn-grn" id="btnBannerApprove">✅ Confirm &amp; Issue License</button><button type="button" class="btn btn-blu" id="btnBannerView">View All</button></div>
+  </div>
+  <div id="dash" class="sec act">
+    <h1 style="margin-bottom:14px;">Dashboard</h1>
+    <div class="grid3">
+      <div class="card"><div class="lbl">My Bound Machines</div><div class="val" id="mTot">0</div><div class="lbl" id="mSub" style="margin-top:4px;">0 Online • 0 Offline</div></div>
+      <div class="card"><div class="lbl">My Active / Available Licenses</div><div class="val" style="color:#4ade80;" id="lTot">0</div></div>
+      <div class="card"><div class="lbl">Today Sales</div><div class="val" style="color:#facc15;" id="sTot">₱0.00</div></div>
     </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px;">Live Bound Machine Fleet</h3>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+          <th style="padding:10px 8px">Machine / IP</th><th style="padding:10px 8px">RADIUS ID</th><th style="padding:10px 8px">License Key</th><th style="padding:10px 8px">Status</th><th style="padding:10px 8px">Today Sales</th>
+        </tr></thead>
+        <tbody id="fleetTableBody"></tbody>
+      </table></div>
+    </div>
+  </div>
 
+  <div id="tab-machines" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">Connected Vendo Machines</h2>
+    <div class="card"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+        <th style="padding:10px 8px">Machine ID</th><th style="padding:10px 8px">IP / HWID</th><th style="padding:10px 8px">License</th><th style="padding:10px 8px">Status</th><th style="padding:10px 8px">Sales</th>
+      </tr></thead>
+      <tbody id="machinesTableBody"></tbody>
+    </table></div></div>
+  </div>
+
+  <div id="tab-licenses" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">Licenses (1:1 Hardware Lock)</h2>
     <div class="card">
-      <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>Ref ID</th><th>Machine</th><th>Amount</th><th>Method</th><th>Date</th><th>Actions</th></tr></thead>
-          <tbody id="tbPayments"><tr><td colspan="6" style="text-align:center;color:#64748b">No payment orders yet</td></tr></tbody>
-        </table>
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <input id="newLicOwner" placeholder="Operator Name / Shop" style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff">
+        <button type="button" id="btnGenLicense" onclick="if(typeof generateLicense==='function')generateLicense()" style="padding:10px 16px;border-radius:8px;background:#eab308;color:#000;font-weight:700;border:none;cursor:pointer">+ Generate 1:1 License Key</button>
       </div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+          <th style="padding:10px 8px">License Key</th><th style="padding:10px 8px">Owner</th><th style="padding:10px 8px">Bound HWID</th><th style="padding:10px 8px">Status</th><th style="padding:10px 8px">Actions</th>
+        </tr></thead>
+        <tbody id="licensesTableBody"></tbody>
+      </table></div>
     </div>
-  </section>
+  </div>
+
+  <div id="tab-payments" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">Payments & MariBank Auto-Settlement</h2>
+    <div class="card"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+        <th style="padding:10px 8px">Ref ID</th><th style="padding:10px 8px">Machine</th><th style="padding:10px 8px">Amount</th><th style="padding:10px 8px">Method</th><th style="padding:10px 8px">Date</th>
+      </tr></thead>
+      <tbody id="paymentsTableBody"></tbody>
+    </table></div></div>
+  </div>
+
+  
+</section>
 
   <!-- 5. OPERATORS -->
   <section id="pane-operators" class="tab-pane">
@@ -865,6 +920,8 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 200, { ok: true });
     return;
   }
+
+  ify_qr') apiPost('/api/cloud/verify-order', { orderId: key }
 
   if (req.method === 'POST' && urlPath === '/api/webhook/paymongo') {
     const b = await parseBody(req);
