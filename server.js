@@ -790,6 +790,111 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+
+
+  // === EXACT ORANGE PI V1 CLOUD ENDPOINTS (/api/v1/heartbeat & /api/v1/ota-latest) ===
+  if (req.method === 'POST' && urlPath.startsWith('/api/v1/heartbeat')) {
+    const data = await parseBody(req);
+    const db = loadDB();
+    const key = String(data.licenseKey || data.key || '').trim();
+    const hwid = String(data.hwid || data.mac || data.serial || data.machineId || '').trim();
+    const id = String(data.machineId || hwid || key || 'OPI-01');
+    const lic = db.licenses.find(l => l.key === key && l.status === 'active');
+
+    let valid = false;
+    let errMsg = 'Invalid license key';
+    if (lic) {
+      if (!lic.hwid && hwid) {
+        lic.hwid = hwid;
+        valid = true;
+      } else if (!lic.hwid || !hwid || lic.hwid.toLowerCase() === hwid.toLowerCase()) {
+        valid = true;
+      } else {
+        valid = false;
+        errMsg = 'License locked to another hardware unit';
+      }
+    }
+
+    db.machines[id] = {
+      id,
+      name: String(data.name || data.hostname || 'Orange Pi One'),
+      ip: String(data.ip || data.wanIp || req.headers['x-forwarded-for'] || ''),
+      hwid: hwid || (lic ? lic.hwid : ''),
+      radiusId: String(data.radiusId || (lic ? lic.radiusId : 'RAD-MASTER01')),
+      licenseKey: key,
+      todaySales: Number(data.todaySales || data.dailySales || 0),
+      lastSeen: Date.now()
+    };
+    saveDB(db);
+
+    sendJson(res, 200, {
+      ok: true,
+      valid: valid,
+      licenseValid: valid,
+      status: valid ? 'active' : 'invalid',
+      error: valid ? '' : errMsg,
+      radiusId: lic ? lic.radiusId : 'RAD-MASTER01',
+      vouchers: db.vouchers || []
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && urlPath.startsWith('/api/v1/ota-latest')) {
+    const list = readOtaList();
+    const latest = list[0] || null;
+    sendJson(res, 200, {
+      ok: true,
+      available: !!latest,
+      updateAvailable: !!latest,
+      version: latest ? latest.version : '',
+      downloadUrl: latest ? latest.downloadUrl : '',
+      url: latest ? latest.downloadUrl : '',
+      notes: latest ? latest.notes : '',
+      release: latest
+    });
+    return;
+  }
+
+  // === UNIVERSAL DEVICE COMPATIBILITY ROUTES (HEARTBEAT, HWID BIND & OTA CHECK) ===
+  if (req.method === 'POST' && (urlPath.includes('/telemetry') || urlPath.includes('/ping') || urlPath.includes('/report') || urlPath.includes('/cloud/sync') || urlPath.includes('/machine'))) {
+    const data = await parseBody(req);
+    const db = loadDB();
+    const key = String(data.licenseKey || data.key || '').trim();
+    const hwid = String(data.hwid || data.mac || data.serial || '').trim();
+    const id = String(data.machineId || hwid || key || 'OPI-01');
+    const lic = db.licenses.find(l => l.key === key && l.status === 'active');
+    if (lic && !lic.hwid && hwid) { lic.hwid = hwid; }
+    db.machines[id] = {
+      id,
+      name: String(data.name || data.hostname || 'Orange Pi One'),
+      ip: String(data.ip || data.wanIp || req.headers['x-forwarded-for'] || ''),
+      hwid: hwid || (lic ? lic.hwid : ''),
+      radiusId: String(data.radiusId || (lic ? lic.radiusId : 'RAD-MASTER01')),
+      licenseKey: key,
+      todaySales: Number(data.todaySales || data.dailySales || 0),
+      lastSeen: Date.now()
+    };
+    saveDB(db);
+    sendJson(res, 200, { ok: true, valid: !!lic, status: lic ? 'active' : 'invalid', radiusId: lic ? lic.radiusId : 'RAD-MASTER01' });
+    return;
+  }
+
+  if (req.method === 'GET' && urlPath.includes('ota') && !urlPath.startsWith('/api/master/ota') && !urlPath.startsWith('/ota_files/')) {
+    const list = readOtaList();
+    const latest = list[0] || null;
+    sendJson(res, 200, {
+      ok: true,
+      available: !!latest,
+      updateAvailable: !!latest,
+      release: latest,
+      version: latest ? latest.version : '',
+      downloadUrl: latest ? latest.downloadUrl : '',
+      url: latest ? latest.downloadUrl : '',
+      notes: latest ? latest.notes : ''
+    });
+    return;
+  }
+
   // Device Endpoints: 1:1 License Verify, Auto-License Recovery & Heartbeat
   if (req.method === 'POST' && urlPath === '/api/device/recover-license') {
     const data = await parseBody(req);
