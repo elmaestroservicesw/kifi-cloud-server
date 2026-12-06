@@ -83,33 +83,45 @@ const server = http.createServer(async (req, res) => {
 
   if (urlPath.startsWith('/tunnel/')) {
     const parts = urlPath.split('/');
-    const licKey = parts[2] || '';
-    const subPath = '/' + parts.slice(3).join('/') + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
+    const licKey = (parts[2] || '').toUpperCase();
+    const targetPath = '/' + parts.slice(3).join('/') + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
     const db = loadDB();
-    const mach = Object.values(db.machines || {}).find(m => m.licenseKey === licKey || m.id === licKey);
-    if (!mach) { res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('<h3>Machine Offline or Not Bound</h3>'); return; }
-    const reqId = 'TUN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    const bodyData = req.method === 'POST' ? await parseBody(req) : null;
-    if (!db.pendingCmds[mach.id]) db.pendingCmds[mach.id] = [];
-    db.pendingCmds[mach.id].push({ type: 'tunnel', reqId, method: req.method, path: subPath || '/admin', body: bodyData, ts: Date.now() });
+    if (!db.httpQueue) db.httpQueue = {};
+    if (!db.httpResults) db.httpResults = {};
+    const reqId = crypto.randomBytes(6).toString('hex');
+    let rawBody = '';
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      rawBody = await new Promise(r => { let d = ''; req.on('data', c => d += c); req.on('end', () => r(d)); });
+    }
+    if (!db.httpQueue[licKey]) db.httpQueue[licKey] = [];
+    db.httpQueue[licKey].push({ reqId, method: req.method, path: targetPath || '/admin', body: rawBody });
     saveDB(db);
-    let waited = 0;
-    while (waited < 18000) {
-      await new Promise(r => setTimeout(r, 250)); waited += 250;
+
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 300));
       const cur = loadDB();
-      if (cur.tunnelRes && cur.tunnelRes[reqId]) {
-        const resp = cur.tunnelRes[reqId]; delete cur.tunnelRes[reqId]; saveDB(cur);
-        res.writeHead(resp.status || 200, { 'Content-Type': resp.contentType || 'text/html; charset=utf-8' });
-        res.end(resp.body || ''); return;
+      if (cur.httpResults && cur.httpResults[reqId]) {
+        const resp = cur.httpResults[reqId];
+        delete cur.httpResults[reqId];
+        saveDB(cur);
+        res.writeHead(resp.status || 200, { 'Content-Type': resp.ct || resp.contentType || 'text/html; charset=utf-8' });
+        res.end(resp.body || '');
+        return;
       }
     }
-    res.writeHead(504); res.end('Tunnel Timeout'); return;
+    res.writeHead(504, { 'Content-Type': 'text/plain' });
+    res.end('Tunnel timeout');
+    return;
   }
 
-  if (req.method === 'POST' && (urlPath === '/api/v1/tunnel-res' || urlPath === '/api/tunnel-res' || urlPath === '/api/v1/tunnel-reply')) {
-    const b = await parseBody(req); const db = loadDB();
-    if (b.reqId) db.tunnelRes[b.reqId] = { status: b.status || 200, contentType: b.contentType || 'text/html; charset=utf-8', body: b.body || '' };
-    saveDB(db); sendJson(res, 200, { ok: true }); return;
+  if (req.method === 'POST' && (urlPath === '/api/v1/tunnel-result' || urlPath === '/api/v1/tunnel-res' || urlPath === '/api/tunnel-res')) {
+    const b = await parseBody(req);
+    const db = loadDB();
+    if (!db.httpResults) db.httpResults = {};
+    if (b.reqId) db.httpResults[b.reqId] = { status: b.status || 200, ct: b.ct || b.contentType || 'text/html; charset=utf-8', body: b.body || '' };
+    saveDB(db);
+    sendJson(res, 200, { ok: true });
+    return;
   }
 
   if (req.method === 'GET' && (urlPath === '/api/cloud/state' || urlPath === '/api/master/state')) { sendJson(res, 200, loadDB()); return; }
