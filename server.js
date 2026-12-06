@@ -183,113 +183,79 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
     </div>
     <div class="card">
       <h3 style="margin-bottom:10px;">Live Bound Machine Fleet</h3>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+          <th style="padding:10px 8px">Machine / IP</th><th style="padding:10px 8px">RADIUS ID</th><th style="padding:10px 8px">License Key</th><th style="padding:10px 8px">Status</th><th style="padding:10px 8px">Today Sales</th>
+        </tr></thead>
+        <tbody id="fleetTableBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div id="tab-machines" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">Connected Vendo Machines</h2>
+    <div class="card"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+        <th style="padding:10px 8px">Machine ID</th><th style="padding:10px 8px">IP / HWID</th><th style="padding:10px 8px">License</th><th style="padding:10px 8px">Status</th><th style="padding:10px 8px">Sales</th>
+      </tr></thead>
+      <tbody id="machinesTableBody"></tbody>
+    </table></div></div>
+  </div>
+
+  <div id="tab-licenses" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">Licenses (1:1 Hardware Lock)</h2>
+    <div class="card">
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <input id="newLicOwner" placeholder="Operator Name / Shop" style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff">
+        <button type="button" id="btnGenLicense" onclick="if(typeof generateLicense==='function')generateLicense()" style="padding:10px 16px;border-radius:8px;background:#eab308;color:#000;font-weight:700;border:none;cursor:pointer">+ Generate 1:1 License Key</button>
+      </div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+          <th style="padding:10px 8px">License Key</th><th style="padding:10px 8px">Owner</th><th style="padding:10px 8px">Bound HWID</th><th style="padding:10px 8px">Status</th><th style="padding:10px 8px">Actions</th>
+        </tr></thead>
+        <tbody id="licensesTableBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div id="tab-payments" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">Payments & MariBank Auto-Settlement</h2>
+    <div class="card"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+        <th style="padding:10px 8px">Ref ID</th><th style="padding:10px 8px">Machine</th><th style="padding:10px 8px">Amount</th><th style="padding:10px 8px">Method</th><th style="padding:10px 8px">Date</th>
+      </tr></thead>
+      <tbody id="paymentsTableBody"></tbody>
+    </table></div></div>
+  </div>
+
+  <div id="tab-operators" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">Registered Operators & RADIUS IDs</h2>
+    <div class="card"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left">
+        <th style="padding:10px 8px">Operator Gmail</th><th style="padding:10px 8px">RADIUS ID</th><th style="padding:10px 8px">Role</th><th style="padding:10px 8px">Owned Licenses</th>
+      </tr></thead>
+      <tbody id="operatorsTableBody"></tbody>
+    </table></div></div>
+  </div>
+
+  <div id="tab-ota" class="tab-pane" style="display:none">
+    <h2 style="margin-bottom:16px">OTA Firmware & .IMG Archive (Non-Destructive)</h2>
+    <div class="card" style="margin-bottom:18px">
+      <h3 style="margin-bottom:12px">Publish New System Update (Old versions are preserved)</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+        <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px">Target Board</label><select id="otaBoard" style="width:100%;padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:13px"><option value="Orange Pi">Orange Pi (H3 / Allwinner)</option><option value="Raspberry Pi">Raspberry Pi (RPi 3/4/5)</option><option value="Mini PC (x86_64)">Mini PC / PC (x86_64)</option><option value="ESP8266 / ESP32 Sub-Vendo">ESP8266 / ESP32 Sub-Vendo</option><option value="Universal (All Boards)">Universal (All Boards)</option></select></div>
+        <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px">Release Notes</label><input id="otaNotes" placeholder="e.g. Faster coin debounce & UI fix" style="width:100%;padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:13px"></div>
+        <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px">Version Tag</label><input id="otaVersion" placeholder="e.g. v3.1.0-PRO" style="width:100%;padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:13px"></div>
+        <div></div>
+        <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px">Option A: Upload OTA File (.img / .tar.gz / .zip)</label><input type="file" id="otaFileInp" style="width:100%;padding:8px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:12px"></div>
+        <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px">Option B: Or Direct .IMG Download URL (For large SD images)</label><input id="otaUrlInp" placeholder="https://github.com..." style="width:100%;padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:13px"></div>
+      </div>
+      <button type="button" id="btnPublishOta" style="padding:10px 18px;border-radius:8px;background:#22c55e;color:#000;font-weight:700;border:none;cursor:pointer">Publish OTA Update</button>
+      <span id="otaUploadStatus" style="margin-left:12px;font-size:12px;color:#eab308"></span>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:12px">Published OTA Versions</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="otaBoardFilters"><button type="button" onclick="filterOtaBoard('ALL',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #eab308;background:#eab308;color:#000;font-weight:700;font-size:12px;cursor:pointer">All Boards</button><button type="button" onclick="filterOtaBoard('Orange Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Orange Pi</button><button type="button" onclick="filterOtaBoard('Raspberry Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Raspberry Pi</button><button type="button" onclick="filterOtaBoard('Mini PC (x86_64)',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Mini PC (x86_64)</button><button type="button" onclick="filterOtaBoard('ESP8266 / ESP32 Sub-Vendo',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">ESP8266 / ESP32 Sub-Vendo</button></div>
       <div id="kifiCleanOtaContainer" style="width:100%;overflow-x:auto"></div>
-    </div>
-    <div class="card" id="termBox" style="display:none;">
-      <h3 id="termTitle" style="margin-bottom:8px;">Remote Shell</h3>
-      <div style="display:flex;gap:8px;"><input id="cmdInp" style="flex:1;" placeholder="e.g. uptime or systemctl status kifi.service"><button type="button" class="btn" id="btnSendCmd">Run Command</button></div>
-      <pre id="cmdOut" style="background:#09090b;padding:12px;border-radius:8px;margin-top:10px;font-size:12px;color:#4ade80;min-height:60px;"></pre>
-    </div>
-  </div>
-
-  <div id="licenses" class="sec">
-    <h1 style="margin-bottom:14px;">WiFi Licenses (Strict 1-to-1 Machine Lock)</h1>
-    <div class="card master-only" id="genLicCard" style="display:none;gap:8px;flex-wrap:wrap;">
-      <input id="newLicName" placeholder="Label (e.g. Vendo Unit 3)"><input id="newLicKey" placeholder="Custom Key (Optional)">
-      <button type="button" class="btn btn-grn" id="btnAddLic">+ Generate License</button>
-    </div>
-    <div class="card">
-      <table><thead><tr><th>License Key</th><th>Owner / RADIUS ID</th><th>Assigned Unit</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody id="licRows"></tbody></table>
-    </div>
-  </div>
-
-  <div id="buy" class="sec">
-    <h1 style="margin-bottom:14px;">Buy KiFi Lifetime License (1:1 Lock)</h1>
-    <div class="grid2">
-      <div class="card" style="border-color:rgba(250,204,21,.3);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <div><div class="lbl">PRICE PER LICENSE</div><div style="font-size:28px;font-weight:900;color:#facc15;" id="buyUnitPrice">₱500.00</div></div>
-          <div><label class="lbl" style="display:block;margin-bottom:4px;">Qty</label><input id="buyQty" type="number" min="1" max="20" value="1" style="width:72px;text-align:center;font-weight:900;"></div>
-        </div>
-        <div style="background:#09090b;padding:10px 12px;border-radius:10px;margin-bottom:14px;display:flex;justify-content:space-between;"><span class="lbl">Total Amount:</span><b style="font-size:18px;color:#4ade80;" id="buyTotalPhp">₱500.00</b></div>
-        <div id="autoQrphBox" style="display:none;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.08);">
-          <button type="button" class="btn btn-grn" id="btnPayInstantQr" style="width:100%;padding:12px;">⚡ Pay Instantly via QRPh (MariBank / GCash / Maya)</button>
-        </div>
-        <div style="background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.25);border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px;line-height:1.6;">
-          <div style="font-weight:800;color:#38bdf8;margin-bottom:4px;">🏦 Direct MariBank Transfer</div>
-          <div>Bank: <b id="mbBankName">MariBank (SeaBank PH)</b></div>
-          <div>Account Name: <b id="mbAcctName">Resty John Carl Briola</b></div>
-          <div>Account No.: <b id="mbAcctNo" style="color:#facc15;font-family:monospace;font-size:14px;">17231845719</b> <button type="button" class="btn btn-blu" id="btnCopyAcct" style="padding:2px 7px;font-size:10px;margin-left:6px;">Copy</button></div>
-          <div id="mbQrWrap" style="margin-top:12px;text-align:center;display:none;background:#fff;padding:10px;border-radius:12px;width:fit-content;margin-left:auto;margin-right:auto;">
-            <img id="mbQrImg" src="" style="width:200px;max-width:100%;display:block;border-radius:8px;">
-            <div style="color:#09090b;font-size:11px;font-weight:800;margin-top:4px;">Scan via MariBank / InstaPay QR</div>
-          </div>
-        </div>
-        <label class="lbl" style="display:block;margin-bottom:5px;">1. Upload MariBank Receipt Screenshot (Required)</label>
-        <input type="file" id="buyReceiptFile" accept="image/*" style="width:100%;padding:7px;margin-bottom:10px;">
-        <input type="hidden" id="buyReceiptData">
-        <label class="lbl" style="display:block;margin-bottom:5px;">2. Exact MariBank / InstaPay Reference Number</label>
-        <div style="display:flex;gap:8px;"><input id="buyRefNo" style="flex:1;font-family:monospace;text-transform:uppercase;" placeholder="e.g. 20261205123456"><button type="button" class="btn" id="btnSubmitManualPay">Submit</button></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:10px;">My License Orders</h3>
-        <table><thead><tr><th>Ref / ID</th><th>Qty</th><th>Total</th><th>Status</th><th>Issued License</th></tr></thead>
-        <tbody id="myOrderRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr></tbody></table>
-      </div>
-    </div>
-  </div>
-
-  <div id="billing" class="sec">
-    <h1 style="margin-bottom:14px;">Payments &amp; MariBank Settings</h1>
-    <div class="card">
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;">
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">License Price (₱)</label><input id="cfgPrice" type="number" style="width:100%;" value="500"></div>
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">Bank Name</label><input id="cfgBank" style="width:100%;" value="MariBank (SeaBank PH)"></div>
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">Account Name</label><input id="cfgAcctName" style="width:100%;" value="Resty John Carl Briola"></div>
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">MariBank Account No.</label><input id="cfgAcctNo" style="width:100%;" value="17231845719"></div>
-      </div>
-      <div style="margin-bottom:12px;">
-        <label class="lbl" style="display:block;margin-bottom:4px;">Upload MariBank QR Code Image (Auto-Saves Immediately)</label>
-        <input type="file" id="cfgQrFile" accept="image/*" style="width:100%;padding:7px;">
-        <input type="hidden" id="cfgQrUrl">
-        <div id="cfgQrPreviewWrap" style="margin-top:8px;display:none;"><img id="cfgQrPreview" src="" style="max-height:130px;border-radius:8px;border:1px solid #facc15;"></div>
-      </div>
-      <button type="button" class="btn btn-grn" id="btnSaveBilling">Save MariBank Settings</button>
-    </div>
-    <div class="card">
-      <h3 style="margin-bottom:10px;">Buyer Payment Requests</h3>
-      <table><thead><tr><th>Buyer / RADIUS ID</th><th>Method / Ref</th><th>Qty / Total</th><th>Status</th><th>Action</th></tr></thead>
-      <tbody id="allOrderRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No orders yet</td></tr></tbody></table>
-    </div>
-  </div>
-
-  <div id="operators" class="sec">
-    <h1 style="margin-bottom:14px;">Registered Operators &amp; RADIUS IDs</h1>
-    <div class="card"><table><thead><tr><th>Operator Gmail</th><th>RADIUS ID</th><th>Role</th><th>Owned Licenses</th></tr></thead><tbody id="opRows"></tbody></table></div>
-  </div>
-
-  <div id="ota" class="sec">
-    <h1 style="margin-bottom:14px;">OTA Firmware &amp; .IMG Archive (Non-Destructive)</h1>
-    <div class="card">
-      <h3 style="margin-bottom:10px;">Publish New System Update (Old versions are preserved)</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px;">
-        <div><div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px">Target Board</label><select id="otaBoard" style="width:100%;padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:13px"><option value="Orange Pi">Orange Pi (H3 / Allwinner)</option><option value="Raspberry Pi">Raspberry Pi (RPi 3/4/5)</option><option value="Mini PC (x86_64)">Mini PC / PC (x86_64)</option><option value="ESP8266 / ESP32 Sub-Vendo">ESP8266 / ESP32 Sub-Vendo</option><option value="Universal (All Boards)">Universal (All Boards)</option></select></div><label class="lbl" style="display:block;margin-bottom:4px;">Version Tag</label><input id="otaVer" style="width:100%;" placeholder="e.g. v3.1.0-PRO"></div>
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">Release Notes</label><input id="otaNotes" style="width:100%;" placeholder="e.g. Faster coin debounce &amp; UI fix"></div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px;">
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">Option A: Upload OTA File (.img / .tar.gz / .zip)</label><input type="file" id="otaFileInp" accept=".img,.tar.gz,.tgz,.zip" style="width:100%;padding:7px;"></div>
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">Option B: Or Direct .IMG Download URL (For large SD images)</label><input id="otaUrlInp" style="width:100%;" placeholder="https://github.com..."></div>
-      </div>
-      <button type="button" class="btn btn-grn" id="btnPublishOta">🚀 Publish OTA Update</button>
-      <span id="otaUploadStatus" style="font-size:12px;color:#facc15;margin-left:10px;"></span>
-    </div>
-    <div class="card">
-      <h3 style="margin-bottom:10px;">Published OTA Versions</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="otaBoardFilters"><button type="button" onclick="filterOtaBoard('ALL',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #eab308;background:#eab308;color:#000;font-weight:700;font-size:12px;cursor:pointer">All Boards</button><button type="button" onclick="filterOtaBoard('Orange Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Orange Pi</button><button type="button" onclick="filterOtaBoard('Raspberry Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Raspberry Pi</button><button type="button" onclick="filterOtaBoard('Mini PC (x86_64)',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Mini PC (x86_64)</button><button type="button" onclick="filterOtaBoard('ESP8266 / ESP32 Sub-Vendo',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">ESP8266 / ESP32 Sub-Vendo</button></div>
-      <table>
-        <thead><tr><th>Version</th><th>Notes</th><th>File / Source</th><th>Date</th><th>Actions</th></tr></thead>
-        <tbody id="kifiOtaBody"></tbody>
-      </table>
     </div>
   </div>
 
@@ -739,6 +705,43 @@ setInterval(load, 2500);
   }, true);
 
   setInterval(window.renderOtaList, 1500);
+
+  async function syncAllMasterTables() {
+    try {
+      var r = await fetch('/api/master/state?t=' + Date.now());
+      if (!r.ok) return;
+      var d = await r.json();
+      var machines = Array.isArray(d.machines) ? d.machines : [];
+      var licenses = Array.isArray(d.licenses) ? d.licenses : [];
+      var operators = Array.isArray(d.operators) ? d.operators : [];
+      var payments = Array.isArray(d.payments) ? d.payments : [];
+
+      var fb = document.getElementById('fleetTableBody');
+      if (fb && machines.length > 0 && !fb.innerHTML.trim()) {
+        fb.innerHTML = machines.map(function(m){
+          return '<tr style="border-bottom:1px solid #1e293b"><td style="padding:10px 8px"><b>' + (m.name || m.id || 'Orange Pi') + '</b><br><span style="font-size:11px;color:#94a3b8">' + (m.ip || '') + '</span></td><td style="padding:10px 8px">' + (m.radiusId || 'RAD-MASTER01') + '</td><td style="padding:10px 8px;color:#eab308">' + (m.licenseKey || '-') + '</td><td style="padding:10px 8px;color:#4ade80">● Online</td><td style="padding:10px 8px">₱' + Number(m.todaySales || 0).toFixed(2) + '</td></tr>';
+        }).join('');
+      }
+      var mb = document.getElementById('machinesTableBody');
+      if (mb && machines.length > 0 && !mb.innerHTML.trim()) {
+        mb.innerHTML = fb ? fb.innerHTML : '';
+      }
+      var lb = document.getElementById('licensesTableBody');
+      if (lb && licenses.length > 0 && !lb.innerHTML.trim()) {
+        lb.innerHTML = licenses.map(function(l){
+          return '<tr style="border-bottom:1px solid #1e293b"><td style="padding:10px 8px;color:#eab308"><b>' + (l.key || l.licenseKey || '') + '</b></td><td style="padding:10px 8px">' + (l.owner || 'Master') + '</td><td style="padding:10px 8px;font-size:12px;color:#94a3b8">' + (l.hwid || l.boundHwid || 'Unbound') + '</td><td style="padding:10px 8px;color:#4ade80">' + (l.status || 'active') + '</td><td style="padding:10px 8px">-</td></tr>';
+        }).join('');
+      }
+      var ob = document.getElementById('operatorsTableBody');
+      if (ob && operators.length > 0 && !ob.innerHTML.trim()) {
+        ob.innerHTML = operators.map(function(o){
+          return '<tr style="border-bottom:1px solid #1e293b"><td style="padding:10px 8px">' + (o.email || '') + '</td><td style="padding:10px 8px;color:#eab308">' + (o.radiusId || '') + '</td><td style="padding:10px 8px">' + (o.role || 'Operator') + '</td><td style="padding:10px 8px">' + (o.licensesCount || 0) + '</td></tr>';
+        }).join('');
+      }
+    } catch (e) {}
+  }
+  setInterval(syncAllMasterTables, 2000);
+
 })();
 </script>
 
