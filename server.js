@@ -260,6 +260,20 @@ const HTML_APP = `<!DOCTYPE html>
   <!-- 4. PAYMENTS -->
   <section id="pane-payments" class="tab-pane">
     <div class="page-title">Payments & MariBank Auto-Settlement</div>
+
+    <div class="card">
+      <h3>MariBank / QRPh Auto-Settlement Configuration</h3>
+      <p style="font-size:12.5px;color:#94a3b8;margin-bottom:14px">All GCash, Maya, and QRPh e-wallet payments from your bound vendo machines settle automatically to your linked MariBank account.</p>
+      <div class="form-grid">
+        <div><label>MariBank Account Name</label><input id="mbAccName" placeholder="e.g. Resty Briola"></div>
+        <div><label>MariBank Account Number</label><input id="mbAccNum" placeholder="e.g. 1234-5678-9012"></div>
+        <div><label>PayMongo Secret Key (Live / Test)</label><input id="mbPmKey" type="password" placeholder="sk_live_..."></div>
+        <div><label>Webhook Endpoint URL (Paste in PayMongo)</label><input readonly value="https://onrender.com" style="color:#4ade80"></div>
+      </div>
+      <button class="btn btn-gold" data-action="save-maribank">Save MariBank & Billing Settings</button>
+      <span id="mbMsg" style="margin-left:12px;font-size:12.5px;color:#4ade80"></span>
+    </div>
+
     <div class="card">
       <div style="overflow-x:auto">
         <table>
@@ -464,6 +478,16 @@ const HTML_APP = `<!DOCTYPE html>
     try {
       const r = await fetch("/api/cloud/state?t=" + Date.now());
       const d = await r.json();
+      
+      if (d.billing) {
+        const elN = document.getElementById("mbAccName");
+        const elA = document.getElementById("mbAccNum");
+        const elK = document.getElementById("mbPmKey");
+        if (elN && !elN.value && d.billing.mbName) elN.value = d.billing.mbName;
+        if (elA && !elA.value && d.billing.mbNum) elA.value = d.billing.mbNum;
+        if (elK && !elK.value && d.billing.pmKey) elK.value = d.billing.pmKey;
+      }
+
       const machines = Object.values(d.machines || {});
       const now = Date.now();
       let onlineCount = 0;
@@ -622,6 +646,12 @@ const HTML_APP = `<!DOCTYPE html>
         const qty = Number(document.getElementById("vQty").value || 5);
         await fetch("/api/cloud/vouchers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", minutes, qty }) });
         loadState();
+      } else if (act === "save-maribank") {
+        const mbName = document.getElementById("mbAccName").value.trim();
+        const mbNum = document.getElementById("mbAccNum").value.trim();
+        const pmKey = document.getElementById("mbPmKey").value.trim();
+        await fetch("/api/cloud/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mbName, mbNum, pmKey }) });
+        document.getElementById("mbMsg").textContent = "✅ MariBank & PayMongo billing settings saved!";
       } else if (act === "update-pass") {
         const pass = document.getElementById("accNewPass").value.trim();
         if (pass) {
