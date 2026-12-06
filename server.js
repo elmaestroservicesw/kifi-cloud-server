@@ -608,7 +608,73 @@ function load(){
 }
 if (cloudToken) { document.cookie = 'kifi_cloud_tok=' + cloudToken + '; path=/; SameSite=Lax'; load(); }
 setInterval(load, 2500);
-</script></body></html>`;
+</script>
+<script>
+(function(){
+  const btn = document.getElementById('btnPublishOta');
+  if (!btn) return;
+  const freshBtn = btn.cloneNode(true);
+  btn.parentNode.replaceChild(freshBtn, btn);
+
+  freshBtn.addEventListener('click', async function(){
+    const statusEl = document.getElementById('otaUploadStatus');
+    const board = (document.getElementById('otaBoard') || {}).value || 'Orange Pi';
+    const verInput = document.getElementById('otaVersion') || document.getElementById('otaVer') || document.querySelector('input[placeholder*="v3.1.0"]');
+    const version = verInput ? verInput.value.trim() : '';
+    const notes = ((document.getElementById('otaNotes') || {}).value || '').trim();
+    const fileInp = document.getElementById('otaFileInp');
+    const urlInp = document.getElementById('otaUrlInp');
+    const urlVal = urlInp ? urlInp.value.trim() : '';
+
+    if (!version) { alert('Please enter a Version Tag (e.g., v1.0.0.0)'); return; }
+    if ((!fileInp || !fileInp.files || !fileInp.files[0]) && !urlVal) {
+      alert('Please choose an OTA file (.tar.gz / .zip) in Option A or paste a URL in Option B.');
+      return;
+    }
+
+    freshBtn.disabled = true;
+    if (statusEl) statusEl.textContent = '⏳ Uploading & publishing OTA release...';
+
+    try {
+      let fileName = '';
+      let fileBase64 = '';
+      if (fileInp && fileInp.files && fileInp.files[0]) {
+        const f = fileInp.files[0];
+        fileName = f.name;
+        fileBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+          reader.onerror = reject;
+          reader.readAsDataURL(f);
+        });
+      }
+
+      const masterKey = localStorage.getItem('kifi_master_key') || localStorage.getItem('masterKey') || '';
+      const res = await fetch('/api/master/ota', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-master-key': masterKey },
+        body: JSON.stringify({ board, version, notes, fileName, fileBase64, downloadUrl: urlVal, url: urlVal })
+      });
+      const data = await res.json();
+      if (res.ok && (data.ok || data.success || !data.error)) {
+        if (statusEl) statusEl.textContent = '✅ Published ' + version + ' (' + board + ')!';
+        if (typeof loadMasterData === 'function') loadMasterData();
+        else location.reload();
+      } else {
+        if (statusEl) statusEl.textContent = '❌ Error: ' + (data.error || 'Upload failed');
+        alert('Upload error: ' + (data.error || res.statusText));
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = '❌ Error: ' + err.message;
+      alert('Upload failed: ' + err.message);
+    } finally {
+      freshBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body></html>`;
 
 http.createServer(async (req, res) => {
   const [url] = req.url.split('?');
