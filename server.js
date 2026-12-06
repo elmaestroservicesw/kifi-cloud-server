@@ -743,6 +743,133 @@ setInterval(load, 2500);
   setInterval(syncAllMasterTables, 2000);
 
 })();
+
+
+  // === UNIVERSAL SIDEBAR NAVIGATION & FULL DASHBOARD SYNC ===
+  (function(){
+    var tabMap = [
+      { match: 'Dashboard', id: 'tab-dashboard' },
+      { match: 'Machines', id: 'tab-machines' },
+      { match: 'Licenses', id: 'tab-licenses' },
+      { match: 'Payments', id: 'tab-payments' },
+      { match: 'Operators', id: 'tab-operators' },
+      { match: 'OTA Updates', id: 'tab-ota' },
+      { match: 'Fleet Vouchers', id: 'tab-vouchers' },
+      { match: 'Account', id: 'tab-account' }
+    ];
+
+    // Ensure main dashboard wrapper has id="tab-dashboard"
+    var dashH = Array.from(document.querySelectorAll('h1,h2')).find(function(h){ return (h.textContent || '').trim() === 'Dashboard'; });
+    if (dashH && dashH.parentElement && !dashH.parentElement.id) {
+      dashH.parentElement.id = 'tab-dashboard';
+      dashH.parentElement.classList.add('tab-pane');
+    }
+
+    window.kifiSwitchTab = function(targetId, clickedEl) {
+      document.querySelectorAll('.tab-pane').forEach(function(p){ p.style.display = 'none'; });
+      var target = document.getElementById(targetId);
+      if (target) target.style.display = 'block';
+
+      // Highlight active sidebar item
+      document.querySelectorAll('aside button, aside a, .nav-item, [data-tab]').forEach(function(el){
+        el.classList.remove('active');
+        if (el.style) { el.style.background = ''; el.style.color = ''; }
+      });
+      if (clickedEl && clickedEl.style) {
+        clickedEl.classList.add('active');
+        clickedEl.style.background = 'rgba(234,179,8,0.16)';
+        clickedEl.style.color = '#facc15';
+      }
+      if (targetId === 'tab-ota' && typeof window.renderOtaList === 'function') window.renderOtaList();
+    };
+
+    document.addEventListener('click', function(e) {
+      var el = e.target && e.target.closest ? e.target.closest('button, a, div, li') : null;
+      if (!el) return;
+      // Ignore clicks inside main content area (.tab-pane)
+      if (el.closest('.tab-pane')) return;
+      var txt = (el.textContent || '').trim();
+      for (var i = 0; i < tabMap.length; i++) {
+        if (txt.indexOf(tabMap[i].match) !== -1 && txt.length < 35) {
+          e.preventDefault();
+          window.kifiSwitchTab(tabMap[i].id, el);
+          break;
+        }
+      }
+    }, true);
+
+    async function refreshFullCloudState() {
+      try {
+        var endpoints = ['/api/master/state', '/api/master/dashboard', '/api/admin/state'];
+        var d = null;
+        for (var i = 0; i < endpoints.length; i++) {
+          try {
+            var r = await fetch(endpoints[i] + '?t=' + Date.now());
+            if (r.ok) {
+              var j = await r.json();
+              if (j && (j.machines || j.licenses || j.operators || j.ok)) { d = j; break; }
+            }
+          } catch (e) {}
+        }
+        if (!d) return;
+
+        var machines = Array.isArray(d.machines) ? d.machines : [];
+        var licenses = Array.isArray(d.licenses) ? d.licenses : [];
+        var operators = Array.isArray(d.operators) ? d.operators : [];
+        var payments = Array.isArray(d.payments) ? d.payments : [];
+        var vouchers = Array.isArray(d.vouchers) ? d.vouchers : [];
+
+        // Update top 3 KPI cards on Dashboard
+        var dashPane = document.getElementById('tab-dashboard');
+        if (dashPane) {
+          var cards = dashPane.querySelectorAll('.card');
+          if (cards.length >= 3) {
+            var mNum = cards[0].querySelector('div[style*="font-size"], h1, h2, b');
+            if (mNum && machines.length > 0) mNum.textContent = String(machines.length);
+            var lNum = cards[1].querySelector('div[style*="font-size"], h1, h2, b');
+            if (lNum && licenses.length > 0) lNum.textContent = String(licenses.length);
+            var sNum = cards[2].querySelector('div[style*="font-size"], h1, h2, b');
+            var totalSales = machines.reduce(function(acc, m){ return acc + Number(m.todaySales || 0); }, 0);
+            if (sNum && totalSales > 0) sNum.textContent = '₱' + totalSales.toFixed(2);
+          }
+        }
+
+        var fb = document.getElementById('fleetTableBody');
+        if (fb && machines.length > 0) {
+          fb.innerHTML = machines.map(function(m){
+            return '<tr style="border-bottom:1px solid #1e293b"><td style="padding:10px 8px"><b>' + (m.name || m.id || 'Orange Pi') + '</b><br><span style="font-size:11px;color:#94a3b8">' + (m.ip || '') + '</span></td><td style="padding:10px 8px">' + (m.radiusId || 'RAD-MASTER01') + '</td><td style="padding:10px 8px;color:#eab308">' + (m.licenseKey || '-') + '</td><td style="padding:10px 8px;color:#4ade80">● Online</td><td style="padding:10px 8px">₱' + Number(m.todaySales || 0).toFixed(2) + '</td></tr>';
+          }).join('');
+        }
+        var mb = document.getElementById('machinesTableBody');
+        if (mb && fb && fb.innerHTML) mb.innerHTML = fb.innerHTML;
+
+        var lb = document.getElementById('licensesTableBody');
+        if (lb && licenses.length > 0) {
+          lb.innerHTML = licenses.map(function(l){
+            return '<tr style="border-bottom:1px solid #1e293b"><td style="padding:10px 8px;color:#eab308"><b>' + (l.key || l.licenseKey || '') + '</b></td><td style="padding:10px 8px">' + (l.owner || 'Master') + '</td><td style="padding:10px 8px;font-size:12px;color:#94a3b8">' + (l.hwid || l.boundHwid || 'Unbound') + '</td><td style="padding:10px 8px;color:#4ade80">' + (l.status || 'active') + '</td><td style="padding:10px 8px">-</td></tr>';
+          }).join('');
+        }
+
+        var ob = document.getElementById('operatorsTableBody');
+        if (ob && operators.length > 0) {
+          ob.innerHTML = operators.map(function(o){
+            return '<tr style="border-bottom:1px solid #1e293b"><td style="padding:10px 8px">' + (o.email || '') + '</td><td style="padding:10px 8px;color:#eab308">' + (o.radiusId || '') + '</td><td style="padding:10px 8px">' + (o.role || 'Operator') + '</td><td style="padding:10px 8px">' + (o.licensesCount || 0) + '</td></tr>';
+          }).join('');
+        }
+
+        var pb = document.getElementById('paymentsTableBody');
+        if (pb && payments.length > 0) {
+          pb.innerHTML = payments.map(function(p){
+            return '<tr style="border-bottom:1px solid #1e293b"><td style="padding:10px 8px">' + (p.id || '-') + '</td><td style="padding:10px 8px">' + (p.machineId || '-') + '</td><td style="padding:10px 8px;color:#4ade80">₱' + Number(p.amount || 0).toFixed(2) + '</td><td style="padding:10px 8px">' + (p.method || 'MariBank') + '</td><td style="padding:10px 8px;font-size:12px;color:#94a3b8">' + (p.date || '') + '</td></tr>';
+          }).join('');
+        }
+      } catch (e) {}
+    }
+
+    setTimeout(refreshFullCloudState, 300);
+    setInterval(refreshFullCloudState, 3000);
+  })();
+
 </script>
 
 
