@@ -677,14 +677,19 @@ setInterval(load, 2500);
 
 
 
+
 <script>
 async function refreshOtaTable(){
   try {
-    const r = await fetch('/api/master/ota');
+    const r = await fetch('/api/master/ota?t=' + Date.now());
     const d = await r.json();
-    const list = (d.releases || []).filter(function(x){ return !window._otaBoardFilter || window._otaBoardFilter === 'ALL' || x.board === window._otaBoardFilter; });
+    const all = Array.isArray(d.releases) ? d.releases : [];
+    const list = all.filter(function(x){
+      return !window._otaBoardFilter || window._otaBoardFilter === 'ALL' || (x.board || 'Orange Pi') === window._otaBoardFilter;
+    });
     const box = document.getElementById('otaBoardFilters');
-    const tbl = box && box.parentElement ? box.parentElement.querySelector('tbody') : null;
+    const card = box ? box.closest('.card') || box.parentElement : null;
+    const tbl = card ? card.querySelector('tbody') : null;
     if (!tbl) return;
     if (list.length === 0) {
       tbl.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px">No OTA updates published yet</td></tr>';
@@ -707,7 +712,8 @@ async function deleteOtaItem(id){
   refreshOtaTable();
 }
 window.renderOtaList = refreshOtaTable;
-setTimeout(refreshOtaTable, 600);
+setTimeout(refreshOtaTable, 400);
+setInterval(refreshOtaTable, 2500);
 </script>
 </body></html>`;
 
