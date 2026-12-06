@@ -141,11 +141,71 @@ const server = http.createServer(async (req, res) => {
     saveDB(db); sendJson(res, 200, { ok: true }); return;
   }
 
+  if (req.method === 'POST' && urlPath === '/api/cloud/order-license') {
+    const b = await parseBody(req);
+    const db = loadDB();
+    const order = {
+      id: 'ORD-' + Date.now(),
+      email: String(b.email || '').trim(),
+      owner: String(b.owner || 'Buyer Vendo').trim(),
+      refNo: String(b.refNo || '').trim(),
+      machine: String(b.owner || 'New Vendo License'),
+      amount: Number(b.amount || 1500),
+      method: 'MariBank / QRPh (Ref: ' + String(b.refNo || 'N/A') + ')',
+      status: 'pending',
+      issuedKey: '',
+      date: new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })
+    };
+    db.payments.unshift(order);
+    saveDB(db);
+    // Optional Gmail alert if nodemailer / GMAIL_APP_PASS is configured on Render
+    try {
+      if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASS) {
+        const nm = require('nodemailer');
+        const tr = nm.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASS } });
+        tr.sendMail({
+          from: process.env.GMAIL_USER,
+          to: MASTER_EMAIL,
+          subject: '[KiFi Payment Alert] New MariBank License Order (' + order.id + ')',
+          text: 'Buyer: ' + order.owner + ' (' + order.email + ')\nAmount: PHP ' + order.amount + '\nMariBank Ref: ' + order.refNo + '\nOpen https://onrender.com -> Payments & MariBank to Confirm & Issue License.'
+        }).catch(() => {});
+      }
+    } catch (e) {}
+    sendJson(res, 200, { ok: true, orderId: order.id });
+    return;
+  }
+
   if (req.method === 'POST' && urlPath === '/api/cloud/verify-order') {
     const b = await parseBody(req); const db = loadDB();
     const ord = db.payments.find(p => p.id === b.id);
-    if (ord) { ord.status = String(b.status || 'Paid'); saveDB(db); }
-    sendJson(res, 200, { ok: true }); return;
+    if (ord) {
+      ord.status = String(b.status || 'Paid');
+      if (ord.status === 'Paid' && !ord.issuedKey) {
+        const newKey = 'KIFI-2026-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        let op = db.operators.find(o => o.email === ord.email);
+        let radId = op ? op.radiusId : 'RAD-MASTER01';
+        if (!op && ord.email) {
+          radId = 'RAD-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+          db.operators.push({ email: ord.email, password: crypto.randomBytes(4).toString('hex'), radiusId: radId, role: 'Operator' });
+        }
+        db.licenses.unshift({ key: newKey, owner: ord.owner || ord.machine, radiusId: radId, hwid: '', status: 'active', createdAt: new Date().toISOString().slice(0, 10) });
+        ord.issuedKey = newKey;
+        try {
+          if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASS && ord.email) {
+            const nm = require('nodemailer');
+            const tr = nm.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASS } });
+            tr.sendMail({
+              from: process.env.GMAIL_USER,
+              to: ord.email,
+              subject: 'Your KiFi System 1:1 Lifetime License Key (' + newKey + ')',
+              text: 'Payment Confirmed! Your KiFi License Key is: ' + newKey + '\nRADIUS ID: ' + radId + '\nEnter this key in your Vendo Admin Panel (10.0.0.1/admin).'
+            }).catch(() => {});
+          }
+        } catch (e) {}
+      }
+      saveDB(db);
+    }
+    sendJson(res, 200, { ok: true, issuedKey: ord ? ord.issuedKey : '' }); return;
   }
 
   if (req.method === 'POST' && urlPath === '/api/cloud/license') {
