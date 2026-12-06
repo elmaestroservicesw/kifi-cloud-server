@@ -293,7 +293,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
     <div class="card">
       <h3 style="margin-bottom:10px;">Publish New System Update (Old versions are preserved)</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px;">
-        <div><label class="lbl" style="display:block;margin-bottom:4px;">Version Tag</label><input id="otaVer" style="width:100%;" placeholder="e.g. v3.1.0-PRO"></div>
+        <div><div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px">Target Board</label><select id="otaBoard" style="width:100%;padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:13px"><option value="Orange Pi">Orange Pi (H3 / Allwinner)</option><option value="Raspberry Pi">Raspberry Pi (RPi 3/4/5)</option><option value="Mini PC (x86_64)">Mini PC / PC (x86_64)</option><option value="ESP8266 / ESP32 Sub-Vendo">ESP8266 / ESP32 Sub-Vendo</option><option value="Universal (All Boards)">Universal (All Boards)</option></select></div><label class="lbl" style="display:block;margin-bottom:4px;">Version Tag</label><input id="otaVer" style="width:100%;" placeholder="e.g. v3.1.0-PRO"></div>
         <div><label class="lbl" style="display:block;margin-bottom:4px;">Release Notes</label><input id="otaNotes" style="width:100%;" placeholder="e.g. Faster coin debounce &amp; UI fix"></div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px;">
@@ -304,7 +304,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
       <span id="otaUploadStatus" style="font-size:12px;color:#facc15;margin-left:10px;"></span>
     </div>
     <div class="card">
-      <h3 style="margin-bottom:10px;">Published OTA Versions (All Versions Retained)</h3>
+      <h3 style="margin-bottom:10px;">Published OTA Versions (All Versions Retained)</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="otaBoardFilters"><button type="button" onclick="filterOtaBoard('ALL',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #eab308;background:#eab308;color:#000;font-weight:700;font-size:12px;cursor:pointer">All Boards</button><button type="button" onclick="filterOtaBoard('Orange Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Orange Pi</button><button type="button" onclick="filterOtaBoard('Raspberry Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Raspberry Pi</button><button type="button" onclick="filterOtaBoard('Mini PC (x86_64)',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Mini PC (x86_64)</button><button type="button" onclick="filterOtaBoard('ESP8266 / ESP32 Sub-Vendo',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">ESP8266 / ESP32 Sub-Vendo</button></div><script>window._otaBoardFilter="ALL";function filterOtaBoard(b,btn){window._otaBoardFilter=b;document.querySelectorAll(".ota-fbtn").forEach(el=>{el.style.background="#1e293b";el.style.color="#fff";el.style.borderColor="#334155"});if(btn){btn.style.background="#eab308";btn.style.color="#000";btn.style.borderColor="#eab308"}if(typeof renderOtaList==="function")renderOtaList();else if(typeof loadMasterData==="function")loadMasterData();}</script>
       <table>
         <thead><tr><th>Version</th><th>Notes</th><th>File / Source</th><th>Date</th><th>Actions</th></tr></thead>
         <tbody id="otaRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No OTA updates published yet</td></tr></tbody>
@@ -622,7 +622,7 @@ http.createServer(async (req, res) => {
     if (!latest) return json({ ok: true, available: false });
     const host = req.headers.host || ('kifisystem' + '.onrender.com');
     const fullUrl = latest.url.startsWith('http') ? latest.url : ('https://' + host + latest.url);
-    return json({ ok: true, available: true, id: latest.id, version: latest.version, notes: latest.notes, filename: latest.filename, url: fullUrl, created: latest.created });
+    return json({ ok: true, available: true, id: latest.id, version: latest.version, notes: latest.notes, board: (body.board || "Orange Pi"), filename: latest.filename, url: fullUrl, created: latest.created });
   }
 
   if (url === '/api/v1/heartbeat' && req.method === 'POST') {
