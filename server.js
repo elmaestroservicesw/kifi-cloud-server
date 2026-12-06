@@ -644,11 +644,13 @@ setInterval(load, 2500);
   function findOtaTableBody() {
     var byId = document.getElementById('kifiOtaBody');
     if (byId && document.body.contains(byId)) return byId;
-    var nodes = document.querySelectorAll('td, div, p, span');
-    for (var i = 0; i < nodes.length; i++) {
-      var t = (nodes[i].textContent || '').trim();
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var n;
+    while ((n = walker.nextNode())) {
+      var t = (n.nodeValue || '').trim();
       if (t === 'Loading OTA releases...' || t === 'No OTA updates published yet' || t === 'No OTA updates published for this board yet') {
-        var tb = nodes[i].closest('tbody') || nodes[i].parentElement;
+        var el = n.parentElement;
+        var tb = el ? (el.closest('tbody') || el.parentElement) : null;
         if (tb) { tb.id = 'kifiOtaBody'; return tb; }
       }
     }
