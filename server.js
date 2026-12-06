@@ -640,15 +640,13 @@ setInterval(load, 2500);
 
   function getOtaTbody() {
     var el = document.getElementById('kifiOtaBody');
-    if (el) return el;
-    var headers = document.querySelectorAll('h2, h3');
-    for (var i = 0; i < headers.length; i++) {
-      if (headers[i].textContent.indexOf('Published OTA Versions') !== -1) {
-        var card = headers[i].parentElement;
-        if (card) {
-          var tb = card.querySelector('tbody');
-          if (tb) { tb.id = 'kifiOtaBody'; return tb; }
-        }
+    if (el && document.body.contains(el)) return el;
+    var cells = document.querySelectorAll('td, div');
+    for (var i = 0; i < cells.length; i++) {
+      var txt = (cells[i].textContent || '').trim();
+      if (txt === 'Loading OTA releases...' || txt === 'No OTA updates published for this board yet') {
+        var tb = cells[i].closest('tbody') || cells[i].parentElement;
+        if (tb) { tb.id = 'kifiOtaBody'; return tb; }
       }
     }
     return null;
