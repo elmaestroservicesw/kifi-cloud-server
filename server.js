@@ -202,7 +202,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
     </div>
     <div class="card">
       <table><thead><tr><th>Machine / MAC</th><th>License Key</th><th>Status</th><th>Last Heartbeat</th><th>Remote Actions</th></tr></thead>
-      <tbody id="machRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No machines bound yet</td></tr></tbody></table>
+      <tbody id="kifiOtaBody" id="machRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No machines bound yet</td></tr></tbody></table>
     </div>
     <div class="card" id="termBox" style="display:none;">
       <h3 id="termTitle" style="margin-bottom:8px;">Remote Shell</h3>
@@ -307,7 +307,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
       <h3 style="margin-bottom:10px;">Published OTA Versions (All Versions Retained)</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="otaBoardFilters"><button type="button" onclick="filterOtaBoard('ALL',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #eab308;background:#eab308;color:#000;font-weight:700;font-size:12px;cursor:pointer">All Boards</button><button type="button" onclick="filterOtaBoard('Orange Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Orange Pi</button><button type="button" onclick="filterOtaBoard('Raspberry Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Raspberry Pi</button><button type="button" onclick="filterOtaBoard('Mini PC (x86_64)',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Mini PC (x86_64)</button><button type="button" onclick="filterOtaBoard('ESP8266 / ESP32 Sub-Vendo',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">ESP8266 / ESP32 Sub-Vendo</button></div><script>window._otaBoardFilter="ALL";function filterOtaBoard(b,btn){window._otaBoardFilter=b;document.querySelectorAll(".ota-fbtn").forEach(el=>{el.style.background="#1e293b";el.style.color="#fff";el.style.borderColor="#334155"});if(btn){btn.style.background="#eab308";btn.style.color="#000";btn.style.borderColor="#eab308"}if(typeof renderOtaList==="function")renderOtaList();else if(typeof loadMasterData==="function")loadMasterData();}</script>
       <table>
         <thead><tr><th>Version</th><th>Notes</th><th>File / Source</th><th>Date</th><th>Actions</th></tr></thead>
-        <tbody id="otaRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;" id="kifiOtaBody">No OTA updates published yet</td></tr></tbody>
+        <tbody id="otaRows"><tr><td colspan="5" style="text-align:center;color:#9ca3af;">No OTA updates published yet</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -679,6 +679,7 @@ setInterval(load, 2500);
 
 
 
+
 <script>
 async function refreshOtaTable(){
   try {
@@ -688,23 +689,21 @@ async function refreshOtaTable(){
     const list = all.filter(function(x){
       return !window._otaBoardFilter || window._otaBoardFilter === 'ALL' || (x.board || 'Orange Pi') === window._otaBoardFilter;
     });
-    const el = document.getElementById('kifiOtaBody');
+    let el = document.getElementById('kifiOtaBody');
+    if (!el) {
+      const hdr = Array.from(document.querySelectorAll('h2,h3')).find(h => h.textContent.includes('Published OTA Versions'));
+      if (hdr && hdr.parentElement) el = hdr.parentElement.querySelector('tbody');
+    }
     if (!el) return;
-    const isTbody = el.tagName === 'TBODY';
     if (list.length === 0) {
-      el.innerHTML = isTbody
-        ? '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px">No OTA updates published yet</td></tr>'
-        : '<div style="text-align:center;color:#94a3b8;padding:18px">No OTA updates published yet</div>';
+      el.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px">No OTA updates published yet</td></tr>';
       return;
     }
     el.innerHTML = list.map(function(x){
       const badge = '<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#1e293b;border:1px solid #38bdf8;color:#38bdf8;font-size:11px;margin-right:6px">' + (x.board || 'Orange Pi') + '</span><b>' + (x.version || '') + '</b>';
       const link = '<a href="' + (x.downloadUrl || '#') + '" target="_blank" style="color:#4ade80;text-decoration:underline">' + (x.fileName || 'Download') + '</a>';
       const delBtn = '<button type="button" onclick="deleteOtaItem(\'' + x.id + '\')" style="padding:4px 10px;border-radius:6px;background:#ef4444;color:#fff;border:none;cursor:pointer;font-size:11px">Delete</button>';
-      if (isTbody) {
-        return '<tr><td>' + badge + '</td><td>' + (x.notes || '-') + '</td><td>' + link + '</td><td style="font-size:12px;color:#94a3b8">' + (x.date || '') + '</td><td>' + delBtn + '</td></tr>';
-      }
-      return '<div style="display:grid;grid-template-columns:1.2fr 1.2fr 1.2fr 1fr 0.7fr;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #1e293b"><div>' + badge + '</div><div>' + (x.notes || '-') + '</div><div>' + link + '</div><div style="font-size:12px;color:#94a3b8">' + (x.date || '') + '</div><div>' + delBtn + '</div></div>';
+      return '<tr><td>' + badge + '</td><td>' + (x.notes || '-') + '</td><td>' + link + '</td><td style="font-size:12px;color:#94a3b8">' + (x.date || '') + '</td><td>' + delBtn + '</td></tr>';
     }).join('');
   } catch(e) {}
 }
