@@ -304,7 +304,7 @@ input,select{background:#09090b;color:#fff;border:1px solid #27272a;padding:9px 
       <span id="otaUploadStatus" style="font-size:12px;color:#facc15;margin-left:10px;"></span>
     </div>
     <div class="card">
-      <h3 style="margin-bottom:10px;">Published OTA Versions (All Versions Retained • v3.3)</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="otaBoardFilters"><button type="button" onclick="filterOtaBoard('ALL',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #eab308;background:#eab308;color:#000;font-weight:700;font-size:12px;cursor:pointer">All Boards</button><button type="button" onclick="filterOtaBoard('Orange Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Orange Pi</button><button type="button" onclick="filterOtaBoard('Raspberry Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Raspberry Pi</button><button type="button" onclick="filterOtaBoard('Mini PC (x86_64)',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Mini PC (x86_64)</button><button type="button" onclick="filterOtaBoard('ESP8266 / ESP32 Sub-Vendo',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">ESP8266 / ESP32 Sub-Vendo</button></div>
+      <h3 style="margin-bottom:10px;">Published OTA Versions (All Versions Retained • v3.4)</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="otaBoardFilters"><button type="button" onclick="filterOtaBoard('ALL',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #eab308;background:#eab308;color:#000;font-weight:700;font-size:12px;cursor:pointer">All Boards</button><button type="button" onclick="filterOtaBoard('Orange Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Orange Pi</button><button type="button" onclick="filterOtaBoard('Raspberry Pi',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Raspberry Pi</button><button type="button" onclick="filterOtaBoard('Mini PC (x86_64)',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">Mini PC (x86_64)</button><button type="button" onclick="filterOtaBoard('ESP8266 / ESP32 Sub-Vendo',this)" class="ota-fbtn" style="padding:6px 12px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12px;cursor:pointer">ESP8266 / ESP32 Sub-Vendo</button></div>
       <table>
         <thead><tr><th>Version</th><th>Notes</th><th>File / Source</th><th>Date</th><th>Actions</th></tr></thead>
         <tbody id="kifiOtaBody"></tbody>
@@ -608,21 +608,8 @@ function load(){
 }
 if (cloudToken) { document.cookie = 'kifi_cloud_tok=' + cloudToken + '; path=/; SameSite=Lax'; load(); }
 setInterval(load, 2500);
-</script>
 
-
-
-
-
-
-
-
-
-
-
-
-
-<script>
+// === CLEAN OTA MODULE ===
 (function(){
   window._otaBoardFilter = window._otaBoardFilter || 'ALL';
 
@@ -778,6 +765,20 @@ setInterval(load, 2500);
   setInterval(window.renderOtaList, 1500);
 })();
 </script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 </body></html>`;
 
