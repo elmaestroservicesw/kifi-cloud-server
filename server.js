@@ -126,7 +126,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && (urlPath === '/api/cloud/state' || urlPath === '/api/master/state')) {
   const db = loadDB();
-  const uEmail = String((parsedUrl.query && parsedUrl.query.user) || '').trim().toLowerCase();
+  const uEmail = String(new URL(req.url, 'http://localhost').searchParams.get('user') || '').trim().toLowerCase();
   const isMaster = (!uEmail || uEmail === String(db.masterEmail || 'restybriola@gmail.com').toLowerCase());
   if (isMaster) { sendJson(res, 200, db); return; }
   const op = (db.operators || []).find(o => String(o.email || '').toLowerCase() === uEmail);
