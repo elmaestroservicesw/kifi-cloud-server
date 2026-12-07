@@ -264,7 +264,7 @@
             const curUser = (localStorage.getItem('kifi_user_email') || 'restybriola@gmail.com').toLowerCase();
       const isMaster = (curUser === 'restybriola@gmail.com');
       const navBuy = document.getElementById('navBuyLic');
-      if (navBuy) navBuy.style.display = isMaster ? 'none' : 'block';
+      if (navBuy) navBuy.style.display = isMaster ? 'none' : 'block'; ['payments','operators','ota'].forEach(t => { const b = document.querySelector('[data-tab="' + t + '"]'); if (b) b.style.display = isMaster ? 'block' : 'none'; });
       const sideEm = document.querySelector('.user-tag');
       if (sideEm) sideEm.textContent = (isMaster ? '👑 Master: ' : '👤 Operator: ') + curUser;
       let rawMach = Object.values(d.machines || {}); if (rawMach.length > 0) { try { localStorage.setItem('kifi_mach_cache', JSON.stringify(rawMach)); } catch(e){} } else { try { rawMach = JSON.parse(localStorage.getItem('kifi_mach_cache') || '[]'); } catch(e){} } const machines = rawMach, now = Date.now(); let online = 0, sales = 0;
