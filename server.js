@@ -342,7 +342,7 @@ const server = http.createServer(async (req, res) => {
     if (db.httpQueue) { db.httpQueue[upperKey] = []; db.httpQueue[id] = []; }
     db.pendingCmds[upperKey] = []; db.pendingCmds[id] = [];
     saveDB(db);
-    sendJson(res, 200, { ok: true, valid, licenseValid: valid, status: valid ? 'active' : 'invalid', error: valid ? '' : errMsg, radiusId: lic ? lic.radiusId : 'RAD-MASTER01', vouchers: db.vouchers || [], commands: cmds });
+    sendJson(res, 200, { ok: true, valid, licenseValid: valid, status: valid ? 'active' : 'invalid', error: valid ? '' : errMsg, radiusId: lic ? lic.radiusId : 'RAD-MASTER01', vouchers: db.vouchers || [], commands: cmds, httpReqs: hReqs });
     return;
   }
 
