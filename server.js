@@ -325,7 +325,23 @@ const server = http.createServer(async (req, res) => {
       else { errMsg = 'License locked to another hardware unit'; }
     }
     db.machines[id] = { id, name: String(data.name || data.hostname || 'Orange Pi One'), ip: String(data.ip || data.wanIp || req.headers['x-forwarded-for'] || ''), hwid: hwid || (lic ? lic.hwid : ''), radiusId: String(data.radiusId || (lic ? lic.radiusId : 'RAD-MASTER01')), licenseKey: key, todaySales: Number(data.todaySales || data.dailySales || 0), lastSeen: Date.now() };
-    const upperKey = key.toUpperCase(); const cmds = (db.pendingCmds[id] || []).concat(db.pendingCmds[upperKey] || []); db.pendingCmds[upperKey] = []; db.pendingCmds[id] = []; saveDB(db);
+    if (Array.isArray(data.httpResponses)) {
+      data.httpResponses.forEach(r => {
+        if (r && r.reqId) {
+          global.__TUNNEL_RES[r.reqId] = {
+            status: r.status || 200,
+            ct: r.ct || r.contentType || 'text/html; charset=utf-8',
+            body: r.body || ''
+          };
+        }
+      });
+    }
+    const upperKey = key.toUpperCase();
+    const cmds = (db.pendingCmds[id] || []).concat(db.pendingCmds[upperKey] || []);
+    const hReqs = (db.httpQueue && (db.httpQueue[upperKey] || db.httpQueue[id])) ? (db.httpQueue[upperKey] || []).concat(db.httpQueue[id] || []) : [];
+    if (db.httpQueue) { db.httpQueue[upperKey] = []; db.httpQueue[id] = []; }
+    db.pendingCmds[upperKey] = []; db.pendingCmds[id] = [];
+    saveDB(db);
     sendJson(res, 200, { ok: true, valid, licenseValid: valid, status: valid ? 'active' : 'invalid', error: valid ? '' : errMsg, radiusId: lic ? lic.radiusId : 'RAD-MASTER01', vouchers: db.vouchers || [], commands: cmds });
     return;
   }
