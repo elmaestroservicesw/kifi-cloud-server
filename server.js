@@ -255,8 +255,8 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && (urlPath === '/api/cloud/push-ota' || urlPath === '/api/cloud/reset-machine-admin' || urlPath === '/api/cloud/cmd')) {
     const b = await parseBody(req); const db = loadDB(); const id = String(b.machineId || '');
-    if (!db.pendingCmds[id]) db.pendingCmds[id] = [];
-    db.pendingCmds[id].push({ type: urlPath.split('/').pop(), cmd: b.cmd || '', ts: Date.now() });
+    const kUp = id.toUpperCase(); if (!db.pendingCmds[id]) db.pendingCmds[id] = [];
+    const item = { id: 'CMD-' + Date.now(), type: urlPath.split('/').pop(), cmd: b.cmd || '', ts: Date.now() }; db.pendingCmds[id].push(item); if (kUp !== id) { if (!db.pendingCmds[kUp]) db.pendingCmds[kUp] = []; db.pendingCmds[kUp].push(item); }
     saveDB(db); sendJson(res, 200, { ok: true }); return;
   }
 
@@ -324,7 +324,7 @@ const server = http.createServer(async (req, res) => {
       else { errMsg = 'License locked to another hardware unit'; }
     }
     db.machines[id] = { id, name: String(data.name || data.hostname || 'Orange Pi One'), ip: String(data.ip || data.wanIp || req.headers['x-forwarded-for'] || ''), hwid: hwid || (lic ? lic.hwid : ''), radiusId: String(data.radiusId || (lic ? lic.radiusId : 'RAD-MASTER01')), licenseKey: key, todaySales: Number(data.todaySales || data.dailySales || 0), lastSeen: Date.now() };
-    const cmds = db.pendingCmds[id] || []; db.pendingCmds[id] = []; saveDB(db);
+    const cmds = (db.pendingCmds[id] || []).concat(db.pendingCmds[upperKey] || []); db.pendingCmds[upperKey] = []; db.pendingCmds[id] = []; saveDB(db);
     sendJson(res, 200, { ok: true, valid, licenseValid: valid, status: valid ? 'active' : 'invalid', error: valid ? '' : errMsg, radiusId: lic ? lic.radiusId : 'RAD-MASTER01', vouchers: db.vouchers || [], commands: cmds });
     return;
   }
