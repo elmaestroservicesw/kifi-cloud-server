@@ -314,12 +314,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && (urlPath.startsWith('/api/v1/heartbeat') || urlPath === '/api/device/verify' || urlPath === '/api/device/heartbeat')) {
     const data = await parseBody(req); const db = loadDB();
     const key = String(data.licenseKey || data.key || '').trim();
-    const hwid = String(data.hwid || data.mac || data.serial || data.machineId || '').trim();
+    const hwid = String(data.hwid || data.cpuSerial || data.macAddress || data.mac || data.serial || data.deviceId || data.machineId || ('HW-' + (data.ip || 'OPI'))).trim();
     const id = String(data.machineId || hwid || key || 'OPI-01');
     const lic = db.licenses.find(l => l.key === key && l.status === 'active');
     let valid = false; let errMsg = 'Invalid license key';
     if (lic) {
-      if (!lic.hwid && hwid) { lic.hwid = hwid; valid = true; }
+      if (!lic.hwid) { lic.hwid = hwid || id; valid = true; }
       else if (!lic.hwid || !hwid || lic.hwid.toLowerCase() === hwid.toLowerCase()) { valid = true; }
       else { errMsg = 'License locked to another hardware unit'; }
     }
