@@ -100,10 +100,10 @@ const server = http.createServer(async (req, res) => {
 
     for (let i = 0; i < 75; i++) {
       await new Promise(r => setTimeout(r, 300));
-      const cur = loadDB();
-      if (cur.httpResults && cur.httpResults[reqId]) {
-        const resp = cur.httpResults[reqId];
-        delete cur.httpResults[reqId];
+      if (global.__TUNNEL_RES && global.__TUNNEL_RES[reqId]) {
+        const resp = global.__TUNNEL_RES[reqId];
+        delete global.__TUNNEL_RES[reqId];
+        // instant in-memory tunnel response
         saveDB(cur);
         res.writeHead(resp.status || 200, { 'Content-Type': resp.ct || resp.contentType || 'text/html; charset=utf-8' });
         res.end(resp.body || '');
