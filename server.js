@@ -124,7 +124,22 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === 'GET' && (urlPath === '/api/cloud/state' || urlPath === '/api/master/state')) { sendJson(res, 200, loadDB()); return; }
+  if (req.method === 'GET' && (urlPath === '/api/cloud/state' || urlPath === '/api/master/state')) {
+  const db = loadDB();
+  const uEmail = String((parsedUrl.query && parsedUrl.query.user) || '').trim().toLowerCase();
+  const isMaster = (!uEmail || uEmail === String(db.masterEmail || 'restybriola@gmail.com').toLowerCase());
+  if (isMaster) { sendJson(res, 200, db); return; }
+  const op = (db.operators || []).find(o => String(o.email || '').toLowerCase() === uEmail);
+  const myRad = op ? op.radiusId : ('RAD-' + Buffer.from(uEmail).toString('hex').slice(0, 6).toUpperCase());
+  const myLics = (db.licenses || []).filter(l => l.radiusId === myRad || String(l.owner || '').toLowerCase() === uEmail);
+  const myKeys = new Set(myLics.map(l => String(l.key || '').toUpperCase()));
+  const myMachs = {};
+  Object.entries(db.machines || {}).forEach(([k, m]) => { if (m.radiusId === myRad || (m.licenseKey && myKeys.has(String(m.licenseKey).toUpperCase()))) myMachs[k] = m; });
+  const myVouch = (db.vouchers || []).filter(v => v.radiusId === myRad);
+  const myPays = (db.payments || []).filter(p => String(p.email || '').toLowerCase() === uEmail);
+  sendJson(res, 200, { myRadiusId: myRad, billing: db.billing, machines: myMachs, licenses: myLics, vouchers: myVouch, payments: myPays });
+  return;
+}
 
   if (req.method === 'POST' && (urlPath === '/api/cloud/login' || urlPath === '/api/master/login')) {
     const b = await parseBody(req); const db = loadDB();
