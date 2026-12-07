@@ -128,7 +128,7 @@ const server = http.createServer(async (req, res) => {
   const db = loadDB();
   const uEmail = String(new URL(req.url, 'http://localhost').searchParams.get('user') || '').trim().toLowerCase();
   const isMaster = (!uEmail || uEmail === String(db.masterEmail || 'restybriola@gmail.com').toLowerCase());
-  if (isMaster) { sendJson(res, 200, db); return; }
+  if (isMaster) { const mLics = (db.licenses || []).filter(l => !l.radiusId || l.radiusId === 'RAD-MASTER01'); sendJson(res, 200, Object.assign({}, db, { licenses: mLics, transferHistory: db.transferHistory || [] })); return; }
   const op = (db.operators || []).find(o => String(o.email || '').toLowerCase() === uEmail);
   const myRad = op ? op.radiusId : ('RAD-' + Buffer.from(uEmail).toString('hex').slice(0, 6).toUpperCase());
   const myLics = (db.licenses || []).filter(l => l.radiusId === myRad || String(l.owner || '').toLowerCase() === uEmail);
@@ -248,7 +248,27 @@ const server = http.createServer(async (req, res) => {
     } else if (b.action === 'reissue') {
       const l = db.licenses.find(x => x.key === b.key); if (l) { l.hwid = ''; l.status = 'active'; }
     } else if (b.action === 'transfer') {
-      const l = db.licenses.find(x => x.key === b.key); if (l) { l.radiusId = String(b.radiusId || l.radiusId); if (b.owner) l.owner = String(b.owner); }
+      const l = db.licenses.find(x => x.key === b.key);
+      if (l) {
+        const oldOwner = l.owner || 'Master';
+        const oldRad = l.radiusId || 'RAD-MASTER01';
+        const newRad = String(b.radiusId || l.radiusId).trim().toUpperCase();
+        const newOwner = String(b.owner || newRad).trim();
+        l.radiusId = newRad;
+        l.owner = newOwner;
+        Object.values(db.machines || {}).forEach(m => {
+          if (m && String(m.licenseKey || '').toUpperCase() === String(l.key).toUpperCase()) { m.radiusId = newRad; }
+        });
+        db.transferHistory = db.transferHistory || [];
+        db.transferHistory.unshift({
+          key: l.key,
+          fromOwner: oldOwner,
+          fromRadiusId: oldRad,
+          toOwner: newOwner,
+          toRadiusId: newRad,
+          transferredAt: new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })
+        });
+      }
     } else if (b.action === 'revoke') {
       const l = db.licenses.find(x => x.key === b.key); if (l) l.status = 'revoked';
     } else if (b.action === 'delete') {
