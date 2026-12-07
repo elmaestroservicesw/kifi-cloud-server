@@ -112,7 +112,7 @@
     <div class="page-title">Licenses (1:1 Hardware Lock)</div>
     <div class="card" id="cardGenLic"><h3>Generate New 1:1 License Key</h3><div class="form-grid"><div><label>Operator / Buyer Name</label><input id="licOwnerInp" placeholder="e.g. Juan Dela Cruz"></div><div><label>RADIUS ID</label><input id="licRadInp" value="RAD-MASTER01"></div></div><button class="btn btn-gold" data-action="gen-license">+ Generate 1:1 License Key</button></div>
     <div class="card"><h3>Issued License Keys</h3><div style="overflow-x:auto"><table><thead><tr><th>License Key</th><th>Owner</th><th>Bound HWID</th><th>Status</th><th>Actions</th></tr></thead><tbody id="tbLicenses"></tbody></table></div></div>
-<div class="card" id="cardTransferHist" style="margin-top:16px;"><h3>License Transfer &amp; Ownership History</h3><p style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Tracks all transferred and resold licenses across buyers in real time.</p><div style="overflow-x:auto;"><table><thead><tr><th>License Key</th><th>From Owner</th><th>To New Owner</th><th>New RADIUS ID</th><th>Date &amp; Time</th></tr></thead><tbody id="tbTransferHist"></tbody></table></div></div>
+<div class="card" id="cardTransferHist" style="margin-top:16px;"><h3>License Transfer &amp; Ownership History</h3><p style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Tracks all transferred and resold licenses across buyers in real time.</p><div style="overflow-x:auto;"><table><thead><tr><th>License Key</th><th>1st Buyer</th><th>Current Owner</th><th>Current RADIUS ID</th><th>Date &amp; Time</th></tr></thead><tbody id="tbTransferHist"></tbody></table></div></div>
   </section>
 
     <section id="pane-buy" class="tab-pane">
@@ -278,12 +278,24 @@
         machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td>${m.radiusId||'RAD-MASTER01'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">● Online</span>':'<span class="badge b-red">● Offline</span>'}</td><td>₱${Number(m.todaySales||0).toFixed(2)}</td></tr>`).join('');
       document.getElementById('tbMachines').innerHTML = machines.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#64748b">No machines connected yet</td></tr>' :
         machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td style="font-size:12px;color:#94a3b8">${m.hwid||'-'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">● Online</span>':'<span class="badge b-red">● Offline</span>'}</td><td>₱${Number(m.todaySales||0).toFixed(2)}</td><td><a href="/tunnel/${encodeURIComponent(m.licenseKey||m.id)}/admin" target="_blank" class="btn-sm btn-green">Remote</a><button class="btn-sm btn-blue" data-push-ota="${m.id}">Push OTA</button><button class="btn-sm btn-gold" data-reset-admin="${m.id}">Reset Admin Pass</button><button class="btn-sm btn-gray" data-cmd-machine="${m.id}">Terminal</button></td></tr>`).join('');
-              const genLicEl = document.getElementById('cardGenLic'); if (genLicEl) genLicEl.style.display = isMaster ? 'block' : 'none'; const histCardEl = document.getElementById('cardTransferHist');
+              const genLicEl = document.getElementById('cardGenLic'); if (genLicEl) genLicEl.style.display = isMaster ? 'block' : 'none';         const histCardEl = document.getElementById('cardTransferHist');
         if (histCardEl) histCardEl.style.display = isMaster ? 'block' : 'none';
         const tbHist = document.getElementById('tbTransferHist');
         if (tbHist) {
           const hist = d.transferHistory || [];
-          tbHist.innerHTML = hist.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:#64748b;">No license transfers yet</td></tr>' : hist.map(h => `<tr><td style="color:#facc15;"><b>${h.key}</b></td><td>${h.fromOwner} <span style="font-size:11px;color:#94a3b8;">(${h.fromRadiusId})</span></td><td><b style="color:#4ade80;">${h.toOwner}</b></td><td><span class="badge b-blue">${h.toRadiusId}</span></td><td style="font-size:12px;color:#94a3b8;">${h.transferredAt}</td></tr>`).join('');
+          if (hist.length === 0) {
+            tbHist.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;">No transferred licenses yet</td></tr>';
+          } else {
+            const byKey = {};
+            [...hist].reverse().forEach(h => {
+              const first = (h.fromRadiusId === 'RAD-MASTER01') ? (h.toOwner + ' (' + h.toRadiusId + ')') : (h.fromOwner + ' (' + h.fromRadiusId + ')');
+              if (!byKey[h.key]) byKey[h.key] = { key: h.key, firstBuyer: first, currentOwner: h.toOwner, currentRad: h.toRadiusId, lastDate: h.transferredAt };
+              byKey[h.key].currentOwner = h.toOwner;
+              byKey[h.key].currentRad = h.toRadiusId;
+              byKey[h.key].lastDate = h.transferredAt;
+            });
+            tbHist.innerHTML = Object.values(byKey).reverse().map(c => `<tr><td style="color:#facc15;"><b>${c.key}</b></td><td style="font-size:12px;color:#94a3b8;">${c.firstBuyer}</td><td><b style="color:#4ade80;">${c.currentOwner}</b></td><td><span class="badge b-blue">${c.currentRad}</span></td><td style="font-size:12px;color:#94a3b8;">${c.lastDate}</td></tr>`).join('');
+          }
         }
         document.getElementById('tbLicenses').innerHTML = (d.licenses || []).map(l => `<tr><td style="color:#facc15"><b>${l.key}</b></td><td>${l.owner||'-'}</td><td style="font-size:12px;color:#94a3b8">${l.hwid||'Unbound (Ready)'}</td><td><span class="badge ${l.status!=='active'?'b-red':(l.hwid?'b-blue':'b-green')}">${l.status!=='active'?'REVOKED':(l.hwid?'IN USE (LOCKED)':'AVAILABLE')}</span></td><td><button class="btn-sm btn-blue" data-reissue-lic="${l.key}">Re-Issue</button><button class="btn-sm btn-gold" data-transfer-lic="${l.key}">Transfer</button><button class="btn-sm btn-gray" data-revoke-lic="${l.key}">Revoke</button><button class="btn-sm btn-red" data-del-lic="${l.key}">Del</button></td></tr>`).join('');
       document.getElementById('tbPayments').innerHTML = (d.payments || []).length === 0 ? '<tr><td colspan="5" style="text-align:center;color:#64748b">No orders yet</td></tr>' :
