@@ -237,7 +237,7 @@
   }
   async function loadState() {
     try {
-      const r = await fetch('/api/cloud/state?t=' + Date.now()); const d = await r.json();
+      const curU = encodeURIComponent(localStorage.getItem('kifi_user_email') || ''); const r = await fetch('/api/cloud/state?user=' + curU + '&t=' + Date.now()); const d = await r.json();
       
       if (d.billing) {
         const pEl = document.getElementById('mbPrice'), bEl = document.getElementById('mbBankName'), nEl = document.getElementById('mbAccName'), aEl = document.getElementById('mbAccNo'), qImg = document.getElementById('mbQrImg');
@@ -262,7 +262,7 @@
         if (elS) elS.textContent = d.billing.mbNum ? ('Linked (' + d.billing.mbNum + ')') : 'Not Configured';
       }
             const curUser = (localStorage.getItem('kifi_user_email') || 'restybriola@gmail.com').toLowerCase();
-      const isMaster = (curUser === 'restybriola@gmail.com');
+      const isMaster = (curUser === 'restybriola@gmail.com'); const sideRad = document.getElementById('sideRadId'); if (sideRad) sideRad.textContent = isMaster ? 'RAD-MASTER01' : (d.myRadiusId || 'RAD-BUYER');
       const navBuy = document.getElementById('navBuyLic');
       if (navBuy) navBuy.style.display = isMaster ? 'none' : 'block'; ['payments','operators','ota'].forEach(t => { const b = document.querySelector('[data-tab="' + t + '"]'); if (b) b.style.display = isMaster ? 'block' : 'none'; });
       const sideEm = document.querySelector('.user-tag');
