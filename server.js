@@ -1,3 +1,4 @@
+global.__TUNNEL_RES = global.__TUNNEL_RES || {};
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
