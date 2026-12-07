@@ -43,11 +43,11 @@
 </style>
 </head>
 <body>
-<div id="loginModal" class="modal-bg"><div class="modal-box">
+<div id="loginModal" class="modal-bg" style="background:#0b0f17;"><div class="modal-box">
   <div class="brand"><span class="brand-badge">KiFi</span> System Cloud</div>
   <div style="margin-bottom:10px"><label>Gmail Address</label><input id="authEmail" value="restybriola@gmail.com"></div>
   <div style="margin-bottom:14px"><label>Password</label><input id="authPass" type="password" placeholder="Enter password"></div>
-  <button class="btn btn-gold" style="width:100%;margin-bottom:8px" data-action="login">SIGN IN</button><button class="btn btn-green" style="width:100%;margin-bottom:8px" data-action="open-buy">💳 Buy License via MariBank</button>
+  <button class="btn btn-gold" style="width:100%;margin-bottom:8px" data-action="login">SIGN IN</button>
   <div style="display:flex;gap:8px"><button class="btn btn-gray" style="flex:1" data-action="register">Create Account</button><button class="btn btn-blue" style="flex:1" data-action="forgot">Forgot Password?</button></div>
   <p id="authMsg" style="color:#facc15;font-size:12px;margin-top:10px"></p>
 </div></div>
@@ -291,7 +291,7 @@
     if (actBtn) {
       const act = actBtn.getAttribute('data-action');
       if (act === 'copy-rad') { navigator.clipboard.writeText(document.getElementById('sideRadId').textContent); actBtn.textContent = 'Copied!'; setTimeout(() => actBtn.textContent = 'Copy', 1200); }
-      else if (act === 'logout') { document.getElementById('loginModal').style.display = 'flex'; }
+      else if (act === 'logout') { localStorage.removeItem('kifi_user_email'); document.getElementById('loginModal').style.display = 'flex'; }
       else if (act === 'login' || act === 'register') { const r = await fetch('/api/cloud/' + act, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('authEmail').value.trim(), pass: document.getElementById('authPass').value }) }); const d = await r.json(); if (d.ok) { localStorage.setItem('kifi_user_email', document.getElementById('authEmail').value.trim()); document.getElementById('loginModal').style.display = 'none'; loadState(); } else document.getElementById('authMsg').textContent = 'Failed'; }
       else if (act === 'forgot') { await fetch('/api/cloud/send-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('authEmail').value.trim() }) }); document.getElementById('authMsg').textContent = 'OTP sent'; }
       else if (act === 'gen-license') { await fetch('/api/cloud/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', owner: document.getElementById('licOwnerInp').value.trim() || 'Vendo Unit', radiusId: document.getElementById('licRadInp').value.trim() || 'RAD-MASTER01' }) }); document.getElementById('licOwnerInp').value = ''; loadState(); }
