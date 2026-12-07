@@ -97,7 +97,7 @@ const server = http.createServer(async (req, res) => {
     db.httpQueue[licKey].push({ reqId, method: req.method, path: targetPath || '/admin', body: rawBody });
     saveDB(db);
 
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 75; i++) {
       await new Promise(r => setTimeout(r, 300));
       const cur = loadDB();
       if (cur.httpResults && cur.httpResults[reqId]) {
