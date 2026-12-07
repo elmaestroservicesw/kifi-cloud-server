@@ -218,7 +218,7 @@ const server = http.createServer(async (req, res) => {
         let op = db.operators.find(o => o.email === ord.email);
         let radId = op ? op.radiusId : 'RAD-MASTER01';
         if (!op && ord.email) {
-          radId = 'RAD-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+          radId = 'RAD-' + Buffer.from(ord.email.trim().toLowerCase()).toString('hex').slice(0, 6).toUpperCase();
           db.operators.push({ email: ord.email, password: crypto.randomBytes(4).toString('hex'), radiusId: radId, role: 'Operator' });
         }
         const q = Math.max(1, Number(ord.qty || 1)); const keys = []; for(let i=0;i<q;i++){ const k = i===0 ? newKey : ('KIFI-2026-' + crypto.randomBytes(4).toString('hex').toUpperCase()); keys.push(k); db.licenses.unshift({ key: k, owner: ord.owner || ord.machine, radiusId: radId, hwid: '', status: 'active', createdAt: new Date().toISOString().slice(0, 10) }); } ord.issuedKey = keys.join(', ');
