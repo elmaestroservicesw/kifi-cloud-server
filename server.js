@@ -315,7 +315,7 @@ const server = http.createServer(async (req, res) => {
     const data = await parseBody(req); const db = loadDB();
     const key = String(data.licenseKey || data.key || '').trim();
     const hwid = String(data.hwid || data.cpuSerial || data.macAddress || data.mac || data.serial || data.deviceId || data.machineId || ('HW-' + (data.ip || 'OPI'))).trim();
-    const id = String(data.machineId || hwid || key || 'OPI-01');
+    const id = String(data.deviceId || data.machineId || hwid || key || 'OPI-01');
     const lic = db.licenses.find(l => l.key === key && l.status === 'active');
     let valid = false; let errMsg = 'Invalid license key';
     if (lic) {
