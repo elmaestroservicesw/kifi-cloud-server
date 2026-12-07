@@ -104,7 +104,6 @@ const server = http.createServer(async (req, res) => {
         const resp = global.__TUNNEL_RES[reqId];
         delete global.__TUNNEL_RES[reqId];
         // instant in-memory tunnel response
-        saveDB(cur);
         res.writeHead(resp.status || 200, { 'Content-Type': resp.ct || resp.contentType || 'text/html; charset=utf-8' });
         res.end(resp.body || '');
         return;
