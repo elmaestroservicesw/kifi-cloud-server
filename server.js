@@ -1,4 +1,4 @@
-global.__TUNNEL_RES = global.__TUNNEL_RES || {};
+﻿global.__TUNNEL_RES = global.__TUNNEL_RES || {};
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -277,7 +277,12 @@ const server = http.createServer(async (req, res) => {
     saveDB(db); sendJson(res, 200, { ok: true }); return;
   }
 
-  if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
+  if (req.method === 'POST' && urlPath === '/api/cloud/machines/delete') {
+  const b = await parseBody(req); const db = loadDB();
+  if (b.id && db.machines && db.machines[b.id]) { delete db.machines[b.id]; saveDB(db); }
+  sendJson(res, 200, { ok: true }); return;
+}
+if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
     const b = await parseBody(req); const db = loadDB();
     if (b.action === 'delete') db.vouchers = db.vouchers.filter(v => v.code !== b.code);
     else {
@@ -384,3 +389,4 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => console.log('KiFi Cloud Server running on port ' + PORT));
+
