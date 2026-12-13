@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -78,27 +78,27 @@
     <div class="brand"><span class="brand-badge">KiFi</span> System</div>
     <div class="rad-box"><div><div class="rad-label">Your RADIUS ID</div><div class="rad-val" id="sideRadId">RAD-MASTER01</div></div><button class="btn-copy" data-action="copy-rad">Copy</button></div>
     <div class="nav-list">
-      <button class="nav-btn active" data-tab="dashboard">ðŸ“Š Dashboard</button>
-      <button class="nav-btn" data-tab="machines">ðŸ–¥ï¸ Machines</button>
-      <button class="nav-btn" data-tab="licenses">ðŸ”‘ Licenses (1:1 Lock)</button>
-      <button class="nav-btn" id="navBuyLic" data-tab="buy" style="display:none">ðŸ›’ Buy License</button>
-      <button class="nav-btn" data-tab="payments">ðŸ’³ Payments & MariBank</button>
-      <button class="nav-btn" data-tab="operators">ðŸ‘¥ Operators & RADIUS IDs</button>
-      <button class="nav-btn" data-tab="ota">ðŸš€ OTA Updates</button>
-      <button class="nav-btn" data-tab="vouchers">ðŸŽŸï¸ Fleet Vouchers</button>
-      <button class="nav-btn" data-tab="account">âš™ï¸ Account & Security</button>
+      <button class="nav-btn active" data-tab="dashboard">📊 Dashboard</button>
+      <button class="nav-btn" data-tab="machines">🖥️ Machines</button>
+      <button class="nav-btn" data-tab="licenses">🔑 Licenses (1:1 Lock)</button>
+      <button class="nav-btn" id="navBuyLic" data-tab="buy" style="display:none">🛒 Buy License</button>
+      <button class="nav-btn" data-tab="payments">💳 Payments & MariBank</button>
+      <button class="nav-btn" data-tab="operators">👥 Operators & RADIUS IDs</button>
+      <button class="nav-btn" data-tab="ota">🚀 OTA Updates</button>
+      <button class="nav-btn" data-tab="vouchers">🎟️ Fleet Vouchers</button>
+      <button class="nav-btn" data-tab="account">⚙️ Account & Security</button>
     </div>
   </div>
-  <div class="side-foot"><div class="user-tag">ðŸ‘‘ Master: restybriola@gmail.com</div><button class="btn-logout" data-action="logout">Logout</button></div>
+  <div class="side-foot"><div class="user-tag">👑 Master: restybriola@gmail.com</div><button class="btn-logout" data-action="logout">Logout</button></div>
 </aside>
 
 <main class="main">
   <section id="pane-dashboard" class="tab-pane active">
     <div class="page-title">Dashboard</div>
     <div class="kpi-grid">
-      <div class="card"><div class="kpi-label">My Bound Machines</div><div class="kpi-val" id="kpiMachines">0</div><div class="kpi-sub" id="kpiOnlineSub">0 Online â€¢ 0 Offline</div></div>
+      <div class="card"><div class="kpi-label">My Bound Machines</div><div class="kpi-val" id="kpiMachines">0</div><div class="kpi-sub" id="kpiOnlineSub">0 Online • 0 Offline</div></div>
       <div class="card"><div class="kpi-label">My Active / Available Licenses</div><div class="kpi-val" style="color:#22c55e" id="kpiLicenses">0</div></div>
-      <div class="card"><div class="kpi-label">Today Sales</div><div class="kpi-val" style="color:#facc15" id="kpiSales">â‚±0.00</div></div>
+      <div class="card"><div class="kpi-label">Today Sales</div><div class="kpi-val" style="color:#facc15" id="kpiSales">₱0.00</div></div>
     </div>
     <div class="card"><h3>Live Bound Machine Fleet</h3><div style="overflow-x:auto"><table><thead><tr><th>Machine / IP</th><th>RADIUS ID</th><th>License Key</th><th>Status</th><th>Today Sales</th></tr></thead><tbody id="tbDashboardFleet"></tbody></table></div></div>
   </section>
@@ -125,7 +125,7 @@
           <div>Bank: <b id="dispBankName" style="color:#facc15">MariBank (SeaBank PH)</b></div>
           <div>Account Name: <b id="dispAccName">Resty John Carl Briola</b></div>
           <div>Account No.: <b id="dispAccNo" style="color:#4ade80">17231845719</b></div>
-          <div>License Price: <b style="color:#facc15">â‚±<span id="dispLicPrice">500</span> / unit</b></div>
+          <div>License Price: <b style="color:#facc15">₱<span id="dispLicPrice">500</span> / unit</b></div>
         </div>
       </div>
       <h3>Step 2: Submit Payment Proof</h3>
@@ -148,7 +148,7 @@
     <div class="page-title">Payments & MariBank Settings</div>
     <div class="card">
       <div class="form-grid">
-        <div><label>License Price (â‚±)</label><input id="mbPrice" type="number" value="500"></div>
+        <div><label>License Price (₱)</label><input id="mbPrice" type="number" value="500"></div>
         <div><label>Bank Name</label><input id="mbBankName" value="MariBank (SeaBank PH)"></div>
         <div><label>Account Name</label><input id="mbAccName" value="Resty John Carl Briola"></div>
         <div><label>MariBank Account No.</label><input id="mbAccNo" value="17231845719"></div>
@@ -224,7 +224,7 @@
     const board = document.getElementById('otaBoard').value, version = document.getElementById('otaVersion').value.trim(), notes = document.getElementById('otaNotes').value.trim(), fileInp = document.getElementById('otaFile'), urlVal = document.getElementById('otaUrl').value.trim(), msg = document.getElementById('otaMsg'), btn = document.getElementById('btnPubOta');
     if (!version) { alert('Enter Version Tag'); return; }
     if ((!fileInp.files || !fileInp.files[0]) && !urlVal) { alert('Choose file or URL'); return; }
-    btn.disabled = true; msg.textContent = 'â³ Publishing...';
+    btn.disabled = true; msg.textContent = '⏳ Publishing...';
     try {
       let fileName = '', fileBase64 = '';
       if (fileInp.files && fileInp.files[0]) {
@@ -233,8 +233,8 @@
       }
       const r = await fetch('/api/master/ota', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board, version, notes, fileName, fileBase64, downloadUrl: urlVal }) });
       const d = await r.json();
-      if (d.ok) { cachedOta = d.releases || cachedOta; localStorage.setItem('kifi_ota_cache', JSON.stringify(cachedOta)); msg.textContent = 'âœ… Published ' + version + '!'; document.getElementById('otaVersion').value = ''; fileInp.value = ''; renderOtaTable(); }
-    } catch (e) { msg.textContent = 'âŒ ' + e.message; } finally { btn.disabled = false; }
+      if (d.ok) { cachedOta = d.releases || cachedOta; localStorage.setItem('kifi_ota_cache', JSON.stringify(cachedOta)); msg.textContent = '✅ Published ' + version + '!'; document.getElementById('otaVersion').value = ''; fileInp.value = ''; renderOtaTable(); }
+    } catch (e) { msg.textContent = '❌ ' + e.message; } finally { btn.disabled = false; }
   }
   async function loadState() {
     try {
@@ -267,17 +267,17 @@
       const navBuy = document.getElementById('navBuyLic');
       if (navBuy) navBuy.style.display = isMaster ? 'none' : 'block'; ['payments','operators','ota'].forEach(t => { const b = document.querySelector('[data-tab="' + t + '"]'); if (b) b.style.display = isMaster ? 'block' : 'none'; });
       const sideEm = document.querySelector('.user-tag');
-      if (sideEm) sideEm.textContent = (isMaster ? 'ðŸ‘‘ Master: ' : 'ðŸ‘¤ Operator: ') + curUser;
+      if (sideEm) sideEm.textContent = (isMaster ? '👑 Master: ' : '👤 Operator: ') + curUser;
       let rawMach = Object.values(d.machines || {}); if (rawMach.length > 0) { try { localStorage.setItem('kifi_mach_cache', JSON.stringify(rawMach)); } catch(e){} } else { try { rawMach = JSON.parse('[]' || '[]'); } catch(e){} } const machines = rawMach, now = Date.now(); let online = 0, sales = 0;
       machines.forEach(m => { m.isOnline = (now - (m.lastSeen || 0)) < 45000; if (m.isOnline) online++; sales += Number(m.todaySales || 0); });
       document.getElementById('kpiMachines').textContent = machines.length;
-      document.getElementById('kpiOnlineSub').textContent = online + ' Online â€¢ ' + (machines.length - online) + ' Offline';
+      document.getElementById('kpiOnlineSub').textContent = online + ' Online • ' + (machines.length - online) + ' Offline';
       document.getElementById('kpiLicenses').textContent = (d.licenses || []).filter(l => l.status === 'active').length;
-      document.getElementById('kpiSales').textContent = 'â‚±' + sales.toFixed(2);
+      document.getElementById('kpiSales').textContent = '₱' + sales.toFixed(2);
       document.getElementById('tbDashboardFleet').innerHTML = machines.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:#64748b">No machines connected yet</td></tr>' :
-        machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td>${m.radiusId||'RAD-MASTER01'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">â— Online</span>':'<span class="badge b-red">â— Offline</span>'}</td><td>â‚±${Number(m.todaySales||0).toFixed(2)}</td></tr>`).join('');
+        machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td>${m.radiusId||'RAD-MASTER01'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">● Online</span>':'<span class="badge b-red">● Offline</span>'}</td><td>₱${Number(m.todaySales||0).toFixed(2)}</td></tr>`).join('');
       document.getElementById('tbMachines').innerHTML = machines.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#64748b">No machines connected yet</td></tr>' :
-        machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td style="font-size:12px;color:#94a3b8">${m.hwid||'-'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">â— Online</span>':'<span class="badge b-red">â— Offline</span>'}</td><td>â‚±${Number(m.todaySales||0).toFixed(2)}</td><td><a href="/tunnel/${encodeURIComponent(m.licenseKey||m.id)}/admin" target="_blank" class="btn-sm btn-green">Remote</a><button class="btn-sm btn-blue" data-push-ota="${m.id}">Push OTA</button><button class="btn-sm btn-gold" data-reset-admin="${m.id}">Reset Admin Pass</button><button class="btn-sm btn-gray" data-cmd-machine="${m.id}">Terminal</button><button class="btn-sm" style="background:#ef4444;color:#fff;margin-left:4px" onclick="if(confirm('Delete this machine?'))fetch('/api/cloud/machines/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'${m.id}'})}).then(()=>location.reload())">Del</button></td></tr>`).join('');
+        machines.map(m => `<tr><td><b>${m.name||m.id}</b><br><span style="font-size:11px;color:#94a3b8">${m.ip||''}</span></td><td style="font-size:12px;color:#94a3b8">${m.hwid||'-'}</td><td style="color:#facc15">${m.licenseKey||'-'}</td><td>${m.isOnline?'<span class="badge b-green">● Online</span>':'<span class="badge b-red">● Offline</span>'}</td><td>₱${Number(m.todaySales||0).toFixed(2)}</td><td><a href="/tunnel/${encodeURIComponent(m.licenseKey||m.id)}/admin" target="_blank" class="btn-sm btn-green">Remote</a><button class="btn-sm btn-blue" data-push-ota="${m.id}">Push OTA</button><button class="btn-sm btn-gold" data-reset-admin="${m.id}">Reset Admin Pass</button><button class="btn-sm btn-gray" data-cmd-machine="${m.id}">Terminal</button><button class="btn-sm" style="background:#ef4444;color:#fff;margin-left:4px" onclick="if(confirm('Delete this machine?'))fetch('/api/cloud/machines/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'${m.id}'})}).then(()=>location.reload())">Del</button></td></tr>`).join('');
               const genLicEl = document.getElementById('cardGenLic'); if (genLicEl) genLicEl.style.display = isMaster ? 'block' : 'none';         const histCardEl = document.getElementById('cardTransferHist');
         if (histCardEl) histCardEl.style.display = isMaster ? 'block' : 'none';
         const tbHist = document.getElementById('tbTransferHist');
@@ -299,7 +299,7 @@
         }
         document.getElementById('tbLicenses').innerHTML = (d.licenses || []).map(l => `<tr><td style="color:#facc15"><b>${l.key}</b></td><td>${l.owner||'-'}</td><td style="font-size:12px;color:#94a3b8">${l.hwid||'Unbound (Ready)'}</td><td><span class="badge ${l.status!=='active'?'b-red':(l.hwid?'b-blue':'b-green')}">${l.status!=='active'?'REVOKED':(l.hwid?'IN USE (LOCKED)':'AVAILABLE')}</span></td><td><button class="btn-sm btn-blue" data-reissue-lic="${l.key}">Re-Issue</button><button class="btn-sm btn-gold" data-transfer-lic="${l.key}">Transfer</button><button class="btn-sm btn-gray" data-revoke-lic="${l.key}">Revoke</button><button class="btn-sm btn-red" data-del-lic="${l.key}">Del</button></td></tr>`).join('');
       document.getElementById('tbPayments').innerHTML = (d.payments || []).length === 0 ? '<tr><td colspan="5" style="text-align:center;color:#64748b">No orders yet</td></tr>' :
-        d.payments.map(p => `<tr><td><b>${p.owner||p.email||'Buyer'}</b><br><span style="font-size:11px;color:#94a3b8">${p.email||''} â€¢ ${p.radiusId||'RAD-MASTER01'}</span></td><td>${p.method||'MariBank'}</td><td><b>${p.qty||1}x</b> â€¢ <span style="color:#4ade80">â‚±${Number(p.amount||0).toFixed(2)}</span></td><td>${p.status==='pending'?'<span class="badge" style="background:#eab308;color:#000">Pending</span>':`<span class="badge b-green">${p.status} (${p.issuedKey||''})</span>`}</td><td>${p.status==='pending'?`<button class="btn-sm btn-green" data-verify-pay="${p.id}">Confirm & Issue License</button><button class="btn-sm btn-red" data-reject-pay="${p.id}">Reject</button>`:'-'}</td></tr>`).join('');
+        d.payments.map(p => `<tr><td><b>${p.owner||p.email||'Buyer'}</b><br><span style="font-size:11px;color:#94a3b8">${p.email||''} • ${p.radiusId||'RAD-MASTER01'}</span></td><td>${p.method||'MariBank'}</td><td><b>${p.qty||1}x</b> • <span style="color:#4ade80">₱${Number(p.amount||0).toFixed(2)}</span></td><td>${p.status==='pending'?'<span class="badge" style="background:#eab308;color:#000">Pending</span>':`<span class="badge b-green">${p.status} (${p.issuedKey||''})</span>`}</td><td>${p.status==='pending'?`<button class="btn-sm btn-green" data-verify-pay="${p.id}">Confirm & Issue License</button><button class="btn-sm btn-red" data-reject-pay="${p.id}">Reject</button>`:'-'}</td></tr>`).join('');
       document.getElementById('tbOperators').innerHTML = (d.operators || []).map(o => `<tr><td>${o.email}</td><td style="color:#facc15"><b>${o.radiusId}</b></td><td>${o.role}</td><td>${(d.licenses||[]).filter(l=>l.radiusId===o.radiusId).length}</td></tr>`).join('');
       document.getElementById('tbVouchers').innerHTML = (d.vouchers || []).map(v => `<tr><td style="color:#facc15"><b>${v.code}</b></td><td>${v.minutes} mins</td><td>${v.radiusId}</td><td><span class="badge ${v.used?'b-red':'b-green'}">${v.used?'Used':'Available'}</span></td><td><button class="btn-sm btn-red" data-del-vouch="${v.code}">Del</button></td></tr>`).join('');
     } catch (e) {}
@@ -324,16 +324,16 @@
           qrData = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result)); rd.onerror = rej; rd.readAsDataURL(fInp.files[0]); });
         }
         await fetch('/api/cloud/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ price: Number(document.getElementById('mbPrice').value || 500), bankName: document.getElementById('mbBankName').value.trim(), accName: document.getElementById('mbAccName').value.trim(), accNo: document.getElementById('mbAccNo').value.trim(), qrImage: qrData }) });
-        document.getElementById('mbMsg').textContent = 'âœ… MariBank Settings & QR Saved!'; loadState();
+        document.getElementById('mbMsg').textContent = '✅ MariBank Settings & QR Saved!'; loadState();
       } else if (act === 'submit-buy-page') {
         const qty = Math.max(1, Number(document.getElementById('bPageQty').value || 1));
         const unitP = Number(document.getElementById('dispLicPrice').textContent || 500);
         const r = await fetch('/api/cloud/order-license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('bPageEmail').value.trim(), owner: document.getElementById('bPageOwner').value.trim(), qty: qty, amount: qty * unitP, refNo: document.getElementById('bPageRef').value.trim() }) });
-        if (r.ok) { document.getElementById('bPageMsg').textContent = 'âœ… Payment proof submitted! Master notified via Gmail.'; document.getElementById('bPageRef').value = ''; loadState(); }
-      } else if (act === 'save-maribank') { await fetch('/api/cloud/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mbName: document.getElementById('mbAccName').value.trim(), mbNum: document.getElementById('mbAccNum').value.trim(), pmKey: document.getElementById('mbPmKey').value.trim() }) }); document.getElementById('mbMsg').textContent = 'âœ… Saved!'; loadState(); }
+        if (r.ok) { document.getElementById('bPageMsg').textContent = '✅ Payment proof submitted! Master notified via Gmail.'; document.getElementById('bPageRef').value = ''; loadState(); }
+      } else if (act === 'save-maribank') { await fetch('/api/cloud/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mbName: document.getElementById('mbAccName').value.trim(), mbNum: document.getElementById('mbAccNum').value.trim(), pmKey: document.getElementById('mbPmKey').value.trim() }) }); document.getElementById('mbMsg').textContent = '✅ Saved!'; loadState(); }
       else if (act === 'publish-ota') { publishOta(); }
       else if (act === 'gen-vouchers') { await fetch('/api/cloud/vouchers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', minutes: Number(document.getElementById('vMin').value || 60), qty: Number(document.getElementById('vQty').value || 5) }) }); loadState(); }
-      else if (act === 'update-pass') { const pass = document.getElementById('accNewPass').value.trim(); if (pass) { await fetch('/api/cloud/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass }) }); document.getElementById('accNewPass').value = ''; document.getElementById('accMsg').textContent = 'âœ… Updated!'; } }
+      else if (act === 'update-pass') { const pass = document.getElementById('accNewPass').value.trim(); if (pass) { await fetch('/api/cloud/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass }) }); document.getElementById('accNewPass').value = ''; document.getElementById('accMsg').textContent = '✅ Updated!'; } }
       return;
     }
     if (e.target.closest('[data-reissue-lic]')) { await fetch('/api/cloud/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reissue', key: e.target.closest('[data-reissue-lic]').getAttribute('data-reissue-lic') }) }); loadState(); return; }
