@@ -395,14 +395,18 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
     if (!apiKey) { sendJson(res, 500, { ok: false, error: 'GEMINI_API_KEY is not set in Render Environment.' }); return; }
 
     try {
-      const prompt = "You are KiFi System Doctor, an expert Debian 13 & Node.js Piso WiFi engineer. " +
-        "Analyze the reported issue and live diagnostic snapshot for /opt/kifi/server.js and /opt/kifi/public/admin.html. " +
-        "Return ONLY valid JSON with keys: " +
-        "\"diagnosis\" (clear Tagalog/English explanation of root cause), " +
-        "\"fixSummary\" (short explanation of what the fix will do), " +
-        "\"bashScript\" (safe idempotent bash script to fix the issue, or empty string if no system change is needed). " +
-        'Never break /opt/kifi/data/db.json or license checks. IMPORTANT: If the user is only asking a general health check question (e.g. may bug ba) and diagnostics show service is active and healthy, return bashScript as empty string and only provide a clear health report. Never repeat a fix already listed in recentFixesApplied. Note that standard dnsmasq/pppoe startup messages in recentLogs are normal when service is active. Only generate a bashScript when there is a real broken rule or explicit change requested, and verify all bash commands for zero typos.\n\n' +
-        "USER ISSUE: " + String(body.issue || '') + "\n\nLIVE DIAGNOSTICS:\n" + JSON.stringify(body.diagnostics || {});
+      const prompt = "You are KiFi Smart AI System Engineer for KiFi Piso WiFi OS (Debian/Armbian + Node.js). " +
+  "BUILT-IN FEATURES ALREADY ACTIVE: " +
+  "1) Random MAC & IP Time Recovery (kifi_migrate_random_mac via localStorage/Cookie sid). " +
+  "2) Grade A+ SQM Anti-Bufferbloat (/usr/local/bin/kifi-sqm-aplus.sh). " +
+  "3) Brownout-Proof Atomic DB Guard (/usr/local/bin/kifi-db-guard.sh). " +
+  "4) Multi-SubVendo Isolation & Unlimited Coin Box. " +
+  "YOUR JOB: " +
+  "- If the user asks about an already built-in feature or asks if there is a bug when diagnostics are healthy, explain clearly in Tagalog/English and set bashScript to ''. " +
+  "- If there IS an actual problem reported or visible in diagnostics (e.g., broken captive portal redirect, missing NAT masquerade, DNS failure, high bufferbloat, stopped service, UI/API bug), write a complete, clean, idempotent bashScript to truly fix the entire issue and restart kifi if needed. " +
+  "- NEVER delete or overwrite /opt/kifi/data/db.json or license keys. Always use standard valid bash syntax. " +
+  "Return ONLY valid JSON with keys: diagnosis, fixSummary, bashScript.\\n\\n" +
+  "USER ISSUE: " + String(body.issue || '') + "\\n\\nLIVE SYSTEM DIAGNOSTICS:\\n" + JSON.stringify(body.diagnostics || {});
 
       const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
       let gData = {};
