@@ -404,7 +404,7 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
         "Never break /opt/kifi/data/db.json or license checks.\n\n" +
         "USER ISSUE: " + String(body.issue || '') + "\n\nLIVE DIAGNOSTICS:\n" + JSON.stringify(body.diagnostics || {});
 
-      const gRes = await fetch("https://generativelanguage.google" + "apis" + "." + "com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey), {
+      const gRes = await fetch("https://generativelanguage.google" + "apis" + "." + "com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
