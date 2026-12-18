@@ -404,15 +404,20 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
         "Never break /opt/kifi/data/db.json or license checks. IMPORTANT: If the user is only asking a general health check question (e.g. "may bug ba") and diagnostics show service is active and healthy, return bashScript as "" (empty string) and only provide a clear health report. Only generate a bashScript when there is an actual broken service, missing rule, or explicit user request to change a setting, and double-check all bash commands (e.g. echo, systemctl) for zero typos.\n\n" +
         "USER ISSUE: " + String(body.issue || '') + "\n\nLIVE DIAGNOSTICS:\n" + JSON.stringify(body.diagnostics || {});
 
-      const gRes = await fetch("https://generativelanguage.google" + "apis" + "." + "com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
-        })
-      });
-      const gData = await gRes.json();
+      const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+      let gData = {};
+      for (const mName of models) {
+        const gRes = await fetch("https://generativelanguage.google" + "apis" + "." + "com/v1beta/models/" + mName + ":generateContent?key=" + encodeURIComponent(apiKey), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+          })
+        });
+        gData = await gRes.json();
+        if (gData && gData.candidates && gData.candidates.length > 0) break;
+      }
       let txt = (gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts && gData.candidates[0].content.parts[0] && gData.candidates[0].content.parts[0].text) || '';
       if (!txt && gData && gData.error) { sendJson(res, 200, { ok: false, error: 'Gemini API Error: ' + gData.error.message }); return; }
       txt = txt.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
