@@ -401,7 +401,7 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
         "\"diagnosis\" (clear Tagalog/English explanation of root cause), " +
         "\"fixSummary\" (short explanation of what the fix will do), " +
         "\"bashScript\" (safe idempotent bash script to fix the issue, or empty string if no system change is needed). " +
-        "Never break /opt/kifi/data/db.json or license checks. IMPORTANT: If the user is only asking a general health check question (e.g. "may bug ba") and diagnostics show service is active and healthy, return bashScript as "" (empty string) and only provide a clear health report. Only generate a bashScript when there is an actual broken service, missing rule, or explicit user request to change a setting, and double-check all bash commands (e.g. echo, systemctl) for zero typos.\n\n" +
+        'Never break /opt/kifi/data/db.json or license checks. IMPORTANT: If the user is only asking a general health check question (e.g. may bug ba) and diagnostics show service is active and healthy, return bashScript as empty string and only provide a clear health report. Only generate a bashScript when there is an actual broken service, missing rule, or explicit user request, and verify all bash commands for zero typos.\n\n' +
         "USER ISSUE: " + String(body.issue || '') + "\n\nLIVE DIAGNOSTICS:\n" + JSON.stringify(body.diagnostics || {});
 
       const models = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
