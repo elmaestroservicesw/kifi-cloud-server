@@ -1,4 +1,4 @@
-﻿global.__TUNNEL_RES = global.__TUNNEL_RES || {};
+global.__TUNNEL_RES = global.__TUNNEL_RES || {};
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -382,6 +382,48 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
     db.pendingCmds[upperKey] = []; db.pendingCmds[id] = [];
     saveDB(db);
     sendJson(res, 200, { ok: true, valid, licenseValid: valid, status: valid ? 'active' : 'invalid', error: valid ? '' : errMsg, radiusId: lic ? lic.radiusId : 'RAD-MASTER01', recoveredKey: (valid && lic) ? lic.key : '', vouchers: db.vouchers || [], commands: cmds, httpReqs: hReqs });
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/ai-diagnose') {
+    const body = await parseBody(req);
+    const db = loadDB();
+    const key = String(body.licenseKey || '').trim();
+    const lic = (db.licenses || []).find(l => l.key === key && l.status === 'active');
+    if (!lic) { sendJson(res, 403, { ok: false, error: 'Active KiFi License required to use AI System Doctor.' }); return; }
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) { sendJson(res, 500, { ok: false, error: 'GEMINI_API_KEY is not set in Render Environment.' }); return; }
+
+    try {
+      const prompt = "You are KiFi System Doctor, an expert Debian 13 & Node.js Piso WiFi engineer. " +
+        "Analyze the reported issue and live diagnostic snapshot for /opt/kifi/server.js and /opt/kifi/public/admin.html. " +
+        "Return ONLY valid JSON with keys: " +
+        "\"diagnosis\" (clear Tagalog/English explanation of root cause), " +
+        "\"fixSummary\" (short explanation of what the fix will do), " +
+        "\"bashScript\" (safe idempotent bash script to fix the issue, or empty string if no system change is needed). " +
+        "Never break /opt/kifi/data/db.json or license checks.\n\n" +
+        "USER ISSUE: " + String(body.issue || '') + "\n\nLIVE DIAGNOSTICS:\n" + JSON.stringify(body.diagnostics || {});
+
+      const gRes = await fetch("https://generativelanguage.google" + "apis" + "." + "com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+        })
+      });
+      const gData = await gRes.json();
+      const txt = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = JSON.parse(txt);
+      sendJson(res, 200, {
+        ok: true,
+        diagnosis: parsed.diagnosis || 'Walang nakitang critical error.',
+        fixSummary: parsed.fixSummary || '',
+        bashScript: parsed.bashScript || ''
+      });
+    } catch (e) {
+      sendJson(res, 500, { ok: false, error: 'AI Analysis failed: ' + e.message });
+    }
     return;
   }
 
