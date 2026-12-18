@@ -413,11 +413,14 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
         })
       });
       const gData = await gRes.json();
-      const txt = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const parsed = JSON.parse(txt);
+      let txt = (gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts && gData.candidates[0].content.parts[0] && gData.candidates[0].content.parts[0].text) || '';
+      if (!txt && gData && gData.error) { sendJson(res, 200, { ok: false, error: 'Gemini API Error: ' + gData.error.message }); return; }
+      txt = txt.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      let parsed = {};
+      try { parsed = JSON.parse(txt); } catch (e) { parsed = { diagnosis: txt || 'Walang sagot mula sa AI.' }; }
       sendJson(res, 200, {
         ok: true,
-        diagnosis: parsed.diagnosis || 'Walang nakitang critical error.',
+        diagnosis: parsed.diagnosis || parsed.answer || parsed.response || txt || 'Walang nakitang critical error.',
         fixSummary: parsed.fixSummary || '',
         bashScript: parsed.bashScript || ''
       });
