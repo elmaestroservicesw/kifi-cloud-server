@@ -57,7 +57,7 @@ function pushToGist(jsonStr) {
       headers: { 'Authorization': 'token ' + tok, 'User-Agent': 'KiFi-Cloud', 'Content-Type': 'application/json' },
       body: JSON.stringify({ files: { 'kifi_cloud_db.json': { content: jsonStr } } })
     }).catch(() => {});
-  }, 1500);
+  }, process.env.VERCEL ? 10 : 1500);
 }
 
 async function restoreFromGist() {
@@ -510,5 +510,6 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
 });
 
 const server = http.createServer(requestHandler);
-if (process.env.VERCEL) { module.exports = requestHandler; } else { restoreFromGist().finally(() => { server.listen(PORT, '0.0.0.0', () => console.log('KiFi Cloud Server running on port ' + PORT)); }); }
+if (process.env.VERCEL) { module.exports = requestHandler; } else { const server = http.createServer(requestHandler);
+if (process.env.VERCEL) { module.exports = requestHandler; } else { restoreFromGist().finally(() => { server.listen(PORT, "0.0.0.0", () => console.log("KiFi Cloud Server running on port " + PORT)); }); } }
 
