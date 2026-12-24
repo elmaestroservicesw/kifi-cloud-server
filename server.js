@@ -507,7 +507,7 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
   }
 
   sendJson(res, 404, { ok: false, error: 'Not found' });
-});
+};
 
 const server = http.createServer(requestHandler);
 if (process.env.VERCEL) { module.exports = requestHandler; } else { const server = http.createServer(requestHandler);
