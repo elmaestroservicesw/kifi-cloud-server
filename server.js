@@ -422,7 +422,7 @@ if (req.method === 'POST' && urlPath === '/api/cloud/vouchers') {
       else { errMsg = 'License locked to another hardware unit'; }
     }
     if (valid && lic) {
-      db.machines[id] = { id, name: String(data.name || data.hostname || 'Orange Pi One'), ip: String(data.ip || data.wanIp || req.headers['x-forwarded-for'] || ''), hwid: hwid || lic.hwid || '', radiusId: lic.radiusId || 'RAD-MASTER01', licenseKey: lic.key, todaySales: Number(data.todaySales || data.dailySales || 0), lastSeen: Date.now() };
+      db.machines[id] = { id, name: String(data.name || data.hostname || 'Orange Pi One'), ip: String(data.ip || data.wanIp || req.headers['x-forwarded-for'] || ''), hwid: hwid || lic.hwid || '', radiusId: lic.radiusId || 'RAD-MASTER01', licenseKey: lic.key, cfTunnelUrl: String(data.cfTunnelUrl || (db.machines[id] && db.machines[id].cfTunnelUrl) || "").trim(), todaySales: Number(data.todaySales || data.dailySales || 0), lastSeen: Date.now() };
     } else if (db.machines[id]) {
       db.machines[id].radiusId = 'UNBOUND';
       db.machines[id].licenseKey = '';
